@@ -5,15 +5,15 @@ Generate every animated card the profile README shows, into assets/.
     python scripts/gen_profile.py
 
 The look is a terminal rice: deep navy, white line art, monospace bars, and
-animated ASCII scenes. Every frame of every ASCII scene is computed here with
-numpy and written out as SVG text; nothing is rendered or traced.
+animated ASCII scenes, all computed here with numpy and written out as SVG.
 
 Rules this file keeps, because GitHub serves these through <img>:
   * no scripts, no external fonts, no external images. Everything is inline.
   * CSS animations and SMIL only.
-  * frames are switched with negative animation delays, so a frame is never
-    painted before its turn and every loop starts at phase zero.
-  * prefers-reduced-motion turns motion off and leaves the first frame.
+  * motion is continuous transforms and opacity, never swapped frames, so
+    the browser draws it at the display's own frame rate.
+  * loops start in phase through negative animation delays.
+  * prefers-reduced-motion pauses everything where it stands.
   * no em or en dashes in any visible text.
 """
 
@@ -50,8 +50,7 @@ def f1(x):
 
 REDUCED = """
     @media (prefers-reduced-motion: reduce) {
-      * { animation: none !important }
-      .fr { opacity: 0 } .fr0 { opacity: 1 }
+      * { animation-play-state: paused !important }
     }"""
 
 
@@ -100,34 +99,6 @@ def run(s, x0, y, cw, fill):
     t = t.replace(" ", NB)
     return (f'<text x="{f1(x0 + a * cw)}" y="{f1(y)}" fill="{fill}" textLength="{f1(len(t) * cw)}" '
             f'lengthAdjust="spacing">{esc(t)}</text>')
-
-
-def ascii_block(frames, x0, y0, cw, lh, fs, period, name):
-    """
-    frames: list of (glyphs, brightness) grids. Each frame is a group, shown
-    for its slot on a shared clock. Every glyph is drawn in one of four tones.
-    """
-    n = len(frames)
-    dt = period / n
-    css = (f".{name} {{ opacity: 0; animation: {name} {period}s steps(1, end) infinite }} "
-           f"@keyframes {name} {{ 0% {{ opacity: 1 }} {100 / n:.4f}% {{ opacity: 0 }} 100% {{ opacity: 0 }} }} "
-           f".{name}t {{ font: 400 {fs}px {MONO} }}")
-    out = []
-    for k, (g, b) in enumerate(frames):
-        tn = tones(b)
-        rows = []
-        for r in range(g.shape[0]):
-            y = y0 + (r + 1) * lh - lh * .24
-            for lv in range(4):
-                s = "".join(c if (tn[r, i] == lv and c != " ") else " " for i, c in enumerate(g[r]))
-                rows.append(run(s, x0, y, cw, TONES[lv]))
-        delay = (k - n) * dt
-        cls = f"{name} fr" + (" fr0" if k == 0 else "")
-        out.append(f'<g class="{cls}" style="animation-delay:{delay:.3f}s">{"".join(rows)}</g>')
-    # a no-op filter draws the text on its own transparent layer, which keeps
-    # browsers from colouring the glyph edges with subpixel antialiasing
-    return (f'<filter id="{name}g"><feOffset dx="0" dy="0"/></filter>'
-            f'<g class="{name}t" filter="url(#{name}g)">{"".join(out)}</g>'), css
 
 
 # ---------------------------------------------------------------- window chrome
@@ -338,250 +309,344 @@ def hero():
     return svg(W, H, "nabrahma. A lone figure in still water, looking up at the planets.", body, css, defs)
 
 
-# ---------------------------------------------------------------- ascii scenes
-# Each scene returns a list of (glyphs, brightness) frames.
+# ---------------------------------------------------------------- smooth cards
+# Every card below moves by continuous CSS transforms and opacity, which the
+# browser interpolates at the display's own frame rate. Nothing swaps frames.
 
-def scene_donut(cols, rows, n):
-    """A spinning torus, z-buffered and lit."""
-    lum = ".,-~:;=!*#$@"
-    remap = {".": ".", ",": ".", "-": ":", "~": ":", ":": "-", ";": "=", "=": "=",
-             "!": "+", "*": "*", "#": "#", "$": "%", "@": "@"}
-    th = np.arange(0, 2 * math.pi, .03)
-    ph = np.arange(0, 2 * math.pi, .01)
-    T, P = np.meshgrid(th, ph)
-    ct, st, cp, sp = np.cos(T), np.sin(T), np.cos(P), np.sin(P)
-    R1, R2, K2 = 1, 2, 5
-    K1 = rows * 1.02
-    frames = []
-    for k in range(n):
-        A = 1 + 2 * math.pi * k / n
-        B = 4 * math.pi * k / n
-        cA, sA, cB, sB = math.cos(A), math.sin(A), math.cos(B), math.sin(B)
-        cx = R2 + R1 * ct
-        cy = R1 * st
-        x = cx * (cB * cp + sA * sB * sp) - cy * cA * sB
-        y = cx * (sB * cp - sA * cB * sp) + cy * cA * cB
-        z = K2 + cA * cx * sp + cy * sA
-        ooz = 1 / z
-        xp = (cols / 2 + K1 * ASPECT * ooz * x).astype(int)
-        yp = (rows / 2 - K1 * ooz * y).astype(int)
-        L = cp * ct * sB - cA * ct * sp - sA * st + cB * (cA * st - ct * sA * sp)
-        ok = (L > 0) & (xp >= 0) & (xp < cols) & (yp >= 0) & (yp < rows)
-        xs, ys, zs, ls = xp[ok], yp[ok], ooz[ok], L[ok]
-        order = np.argsort(zs)  # nearest last, so it wins the cell
-        g = np.full((rows, cols), " ")
-        b = np.zeros((rows, cols))
-        g[ys[order], xs[order]] = [remap[lum[min(11, int(l * 8))]] for l in ls[order]]
-        b[ys[order], xs[order]] = .12 + .88 * np.clip(ls[order] / 1.35, 0, 1)
-        frames.append((g, b))
-    return frames
+SINE = "cubic-bezier(.37,0,.63,1)"  # close to half a sine wave
 
 
-def scene_terrain(cols, rows, n):
-    """A raymarched night flight over ridges, lit by a low moon, in fog."""
-    PZ = 4 * math.pi  # the terrain repeats along z, so the flight loops
-
-    def height(x, z):
-        a = np.sin(x * .55 + 1.0) * np.cos(z * .5)
-        b = np.sin(x * 1.25 + z * 1.0 + .7)
-        c = np.sin(x * 2.6 - z * 1.5 + 2.1)
-        d = np.sin(x * 5.3 + z * 3.0)
-        ridge = 1 - np.abs(.65 * a + .35 * b)
-        return 1.35 * ridge ** 2 + .28 * c + .07 * d - .55
-
-    u = (np.arange(cols)[None, :] + .5) / cols * 2 - 1
-    v = 1 - (np.arange(rows)[:, None] + .5) / rows * 2
-    aspect = cols / (rows * ASPECT)
-    dx = u * aspect * .62 * np.ones_like(v)
-    dy = v * .62 - .26 + 0 * u
-    dz = np.ones_like(dx)
-    ln = np.sqrt(dx * dx + dy * dy + dz * dz)
-    dx, dy, dz = dx / ln, dy / ln, dz / ln
-    light = np.array([-.5, .62, -.6])
-    light /= np.linalg.norm(light)
-    rnd = np.random.default_rng(12)
-    star = rnd.random((rows, cols)) < .05
-    sph = rnd.random((rows, cols)) * 2 * math.pi
-    mx, my, mr = cols * .78, rows * .17, 2.4
-    frames = []
-    for k in range(n):
-        cz = PZ * k / n
-        ox, oy = 0.0, 1.25
-        tt = np.full(dx.shape, .2)
-        hit = np.zeros(dx.shape, bool)
-        th = np.full(dx.shape, np.inf)
-        for _ in range(110):
-            px, py, pz = ox + dx * tt, oy + dy * tt, cz + dz * tt
-            under = (py < height(px, pz)) & ~hit
-            th = np.where(under, tt, th)
-            hit |= under
-            tt = tt + np.where(hit, 0, .03 + tt * .028)
-        # refine and shade
-        th0 = np.where(hit, th, 1.0)
-        px, pz = ox + dx * th0, cz + dz * th0
-        e = .02
-        hx = (height(px + e, pz) - height(px - e, pz)) / (2 * e)
-        hz = (height(px, pz + e) - height(px, pz - e)) / (2 * e)
-        nx, ny, nz = -hx, np.ones_like(hx), -hz
-        nl = np.sqrt(nx * nx + ny * ny + nz * nz)
-        diff = np.clip((nx * light[0] + ny * light[1] + nz * light[2]) / nl, 0, 1)
-        fog = np.exp(-th0 * .12)
-        lum = np.where(hit, (.1 + .9 * diff ** 1.2) * fog, 0)
-        g = to_glyphs(np.clip(lum * 1.25, 0, 1))
-        b = np.where(hit, np.clip(lum * 1.3, 0, 1), 0)
-        # the sky: stars and the moon
-        sky = ~hit
-        tw = .5 + .5 * np.sin(sph + 4 * math.pi * k / n)
-        on = sky & star
-        g = np.where(on, np.where(tw > .85, "+", "."), g)
-        b = np.where(on, .2 + .6 * tw, b)
-        X = np.arange(cols)[None, :]
-        Y = np.arange(rows)[:, None]
-        dm = np.hypot((X - mx) / ASPECT, Y - my)
-        moon = sky & (dm < mr)
-        g = np.where(moon, np.where(dm < mr - .9, "@", "%"), g)
-        b = np.where(moon, 1, b)
-        halo = sky & (dm >= mr) & (dm < mr + 1.3)
-        g = np.where(halo, ".", g)
-        b = np.where(halo, .35, b)
-        frames.append((g, b))
-    return frames
+def osc_delay(psi, T):
+    """
+    Delay that makes an alternate animation from -M to +M, period T, sine
+    eased, read M*cos(2*pi*t/T + psi). Always negative, so it starts in phase.
+    """
+    f = ((math.pi - psi) / (2 * math.pi)) % 1
+    return f * T - T
 
 
-def scene_grass(cols, rows, n):
-    rnd = np.random.default_rng(9)
-    horizon = int(rows * .44)
-    heights = (rows - horizon - 1) * (.5 + .5 * rnd.random(cols))
-    base_lean = rnd.normal(0, .25, cols)
-    stars = rnd.random((horizon, cols)) < .03
-    sph = rnd.random((horizon, cols)) * 2 * math.pi
-    mx, my, mr = int(cols * .8), horizon * .42, 3.4
-    frames = []
-    for k in range(n):
-        t = 2 * math.pi * k / n
-        g = np.full((rows, cols), " ")
-        b = np.zeros((rows, cols))
-        tw = .5 + .5 * np.sin(sph + 2 * t)
-        g[:horizon][stars] = "."
-        b[:horizon][stars] = (.25 + .6 * tw)[stars]
-        for y in range(horizon):
-            for x in range(cols):
-                d = math.hypot((x - mx) / ASPECT, y - my)
-                if d < mr:
-                    nz = math.sqrt(max(0, mr * mr - d * d)) / mr
-                    l = min(1, .35 + .65 * (nz * .7 + .3 * (mx - x) / (mr * ASPECT)))
-                    g[y, x] = "@" if l > .8 else ("%" if l > .6 else "#")
-                    b[y, x] = l
-                elif d < mr + 1.2:
-                    g[y, x] = "."
-                    b[y, x] = .3
-        for j in range(6):  # gusts crossing the sky
-            sy = 1 + j * (horizon - 2) // 6
-            sx = int((cols + 30 - ((k / n) * (cols + 30) * 2 + j * 41)) % (cols + 30)) - 15
-            for q in range(9):
-                if 0 <= sx + q < cols and g[sy, sx + q] == " ":
-                    g[sy, sx + q] = "~" if q % 3 == 0 else "-"
-                    b[sy, sx + q] = .35
-        g[horizon] = "_"
-        b[horizon] = .18
-        for x in range(cols):
-            gust = math.sin(x * .085 + t) + .6 * math.sin(x * .21 + 2 * t)
-            lean = base_lean[x] + .6 * gust
-            h = heights[x] * (1 - .14 * max(0, gust))
-            top = rows - 1 - h
-            for y in range(int(math.ceil(top)), rows):
-                depth = (y - top) / max(h, 1)
-                if depth < .16:
-                    c = "/" if lean > .35 else ("\\" if lean < -.35 else "|")
-                    lv = .95
-                elif depth < .5:
-                    c = "/" if lean > .75 else ("\\" if lean < -.75 else ("|" if (x + y) % 3 else "!"))
-                    lv = .62
+def grid_rows(g, b, x0, y0, cw, lh, row0=0):
+    """A static glyph grid as text rows, one text per tone per row."""
+    out = []
+    tn = tones(b)
+    for r in range(g.shape[0]):
+        y = y0 + (row0 + r + 1) * lh - lh * .24
+        for lv in range(4):
+            s = "".join(c if (tn[r, i] == lv and c != " ") else " " for i, c in enumerate(g[r]))
+            out.append(run(s, x0, y, cw, TONES[lv]))
+    return "".join(out)
+
+
+def gray(name):
+    # a no-op filter draws text on its own transparent layer, which keeps
+    # browsers from colouring glyph edges with subpixel antialiasing
+    return f'<filter id="{name}"><feOffset dx="0" dy="0"/></filter>'
+
+
+def grid_metrics(w, h, cols):
+    x0, y0, cwid, chgt = 14, 34, w - 28, h - 64
+    cw = cwid / cols
+    lh = cw * ASPECT
+    rows = int(chgt / lh)
+    y0 += (chgt - rows * lh) / 2
+    return x0, y0, cw, lh, rows, round(cw / .6, 2)
+
+
+def card_torus():
+    """
+    A torus of glyphs tumbling in 3D. A point turning about a fixed axis
+    traces a circle, and a circle seen from any angle is an ellipse: its
+    screen x, screen y and shading are each a constant plus one sine wave.
+    So every glyph is three nested sine animations, solved here per point.
+    """
+    W, H = 590, 300
+    T = 9.0
+    cx, cy = W / 2, 34 + (H - 64) / 2
+    k, R, r = 36, 2.0, .95
+    al = .42  # camera elevation
+    L = np.array([-.5, .62, .6])
+    L /= np.linalg.norm(L)
+    ca, sa = math.cos(al), math.sin(al)
+
+    def view(p, n, th):
+        c, s = math.cos(th), math.sin(th)
+        # spin about the screen's vertical axis, then tilt toward the camera
+        x, y, z = p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c
+        nx, ny, nz = n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c
+        y, z = y * ca - z * sa, y * sa + z * ca
+        ny, nz = ny * ca - nz * sa, ny * sa + nz * ca
+        light = nx * L[0] + ny * L[1] + nz * L[2]
+        return cx + k * x, cy - k * y, .62 * light + .58 * nz
+
+    def wave(f0, f90, f180):
+        C = (f0 + f180) / 2
+        P, Q = (f0 - f180) / 2, f90 - C
+        return C, math.hypot(P, Q), math.atan2(-Q, P)
+
+    nu, nv = 38, 15
+    out = []
+    for j in range(nv):
+        v = 2 * math.pi * j / nv
+        cv, sv = math.cos(v), math.sin(v)
+        ch = "@%#*+=:."[min(7, int((1 - cv) / 2 * 8))]
+        for i in range(nu):
+            u = 2 * math.pi * (i + .5 * (j % 2)) / nu
+            # the ring stands on its edge: its own axis is the x axis
+            rho = R + r * cv
+            p = (r * sv, rho * math.cos(u), rho * math.sin(u))
+            n = (sv, cv * math.cos(u), cv * math.sin(u))
+            a, b, c = view(p, n, 0), view(p, n, math.pi / 2), view(p, n, math.pi)
+            X0, MX, PX = wave(a[0], b[0], c[0])
+            Y0, MY, PY = wave(a[1], b[1], c[1])
+            B0, MB, PB = wave(a[2], b[2], c[2])
+            o0, o1 = .34 + .62 * B0, .62 * MB
+            out.append(
+                f'<g transform="translate({f1(X0)} {f1(Y0)})">'
+                f'<g class="tx" style="--m:{MX:.1f};animation-delay:{osc_delay(PX, T):.3f}s">'
+                f'<g class="ty" style="--m:{MY:.1f};animation-delay:{osc_delay(PY, T):.3f}s">'
+                f'<text class="to" style="--a:{o0:.3f};--b:{o1:.3f};animation-delay:{osc_delay(PB, T):.3f}s">{ch}</text>'
+                f'</g></g></g>')
+    half = T / 2
+    css = f"""
+    .tx {{ animation: tx {half}s {SINE} infinite alternate }}
+    @keyframes tx {{ from {{ transform: translateX(calc(var(--m) * -1px)) }} to {{ transform: translateX(calc(var(--m) * 1px)) }} }}
+    .ty {{ animation: ty {half}s {SINE} infinite alternate }}
+    @keyframes ty {{ from {{ transform: translateY(calc(var(--m) * -1px)) }} to {{ transform: translateY(calc(var(--m) * 1px)) }} }}
+    .to {{ font: 700 11px {MONO}; fill: {FG}; text-anchor: middle; dominant-baseline: central;
+           animation: to {half}s {SINE} infinite alternate }}
+    @keyframes to {{ from {{ opacity: calc(var(--a) - var(--b)) }} to {{ opacity: calc(var(--a) + var(--b)) }} }}
+    """
+    body = f'<g filter="url(#gt)">{"".join(out)}</g>'
+    return window(W, H, "~/ps2cc : render.c", "characters from another era.", "3D", "PS2CC", body, css, gray("gt"))
+
+
+def card_ranges():
+    """Mountain ranges in parallax, fog between them, a moon over all of it."""
+    W, H = 590, 300
+    cols = 120
+    x0, y0, cw, lh, rows, fs = grid_metrics(W, H, cols)
+    X = np.arange(2 * cols)
+    rnd = np.random.default_rng(21)
+
+    def ridge(seed, base, amp):
+        rr = np.random.default_rng(seed)
+        h = np.zeros(2 * cols)
+        for kk, a in ((1, 1.0), (2, .5), (3, .3), (5, .16), (9, .08)):
+            h += a * np.abs(np.sin(math.pi * kk * X / cols + rr.uniform(0, math.pi)))
+        h = (h - h.min()) / (h.max() - h.min())
+        return base - amp * h
+
+    css = f".gl {{ font: 400 {fs}px {MONO} }} "
+    parts = []
+    # sky: stars, some twinkling, and the moon
+    stars = []
+    for _ in range(60):
+        sx, sy = rnd.uniform(x0, W - 14), rnd.uniform(y0, y0 + rows * lh * .45)
+        tw = rnd.random() < .45
+        stars.append(f'<text{" class=" + chr(34) + "tw" + chr(34) if tw else ""} x="{f1(sx)}" y="{f1(sy)}" fill="{TONES[2] if tw else TONES[1]}" '
+                     f'style="animation-delay:-{rnd.uniform(0, 3):.2f}s">{"+" if rnd.random() < .2 else "."}</text>')
+    mx, my, mr = int(cols * .8), rows * .17, 2.6
+    gm = np.full((rows, cols), " ")
+    bm = np.zeros((rows, cols))
+    for yy in range(rows):
+        for xx in range(cols):
+            d = math.hypot((xx - mx) / ASPECT, yy - my)
+            if d < mr:
+                gm[yy, xx] = "@" if d < mr - .9 else "%"
+                bm[yy, xx] = 1
+            elif d < mr + 1.3:
+                gm[yy, xx] = "."
+                bm[yy, xx] = .3
+    parts.append(f'<g class="gl">{"".join(stars)}{grid_rows(gm, bm, x0, y0, cw, lh)}</g>')
+    layers = (  # seed, base row, amplitude, seconds per period, fill, fill tone, ridge tone
+        (3, rows * .64, rows * .4, 70, ".", .2, .78),
+        (8, rows * .82, rows * .34, 34, ":", .3, .92),
+        (5, rows * 1.02, rows * .3, 16, "%", .06, .6),
+    )
+    span = cols * cw
+    for li, (seed, base, amp, dur, fill, ftone, rtone) in enumerate(layers):
+        rg = ridge(seed, base, amp)
+        top = max(0, int(rg.min()))
+        g = np.full((rows - top, 2 * cols), " ")
+        b = np.zeros((rows - top, 2 * cols))
+        for xx in range(2 * cols):
+            ry = rg[xx]
+            yr = int(round(ry))
+            dl = rg[(xx + 1) % (2 * cols)] - rg[xx - 1]
+            for yy in range(max(top, yr), rows):
+                d = yy - ry
+                if yy == yr:
+                    c = "/" if dl < -.45 else ("\\" if dl > .45 else ("^" if li == 0 and d < 0 else "_"))
+                    lv = rtone
+                elif li == 0 and d < 2.2:
+                    c, lv = ":", .62  # snow on the far range
                 else:
-                    c = ";" if (x * 7 + y) % 4 else ":"
-                    lv = .3
-                g[y, x] = c
-                b[y, x] = lv
-        frames.append((g, b))
-    return frames
+                    if rnd.random() > (.55 if li < 2 else .8):
+                        continue
+                    c, lv = fill, ftone * max(.4, 1 - d / 14) if li < 2 else ftone
+                g[yy - top, xx] = c
+                b[yy - top, xx] = lv
+        # a solid shape under the glyphs, so a near range hides the far one
+        pts = " ".join(f"{f1(x0 + xx * cw)} {f1(y0 + (rg[xx] + .35) * lh)}" for xx in range(2 * cols))
+        shape = f'<path d="M{f1(x0)} {f1(y0 + rows * lh + 4)} L{pts} L{f1(x0 + (2 * cols - 1) * cw)} {f1(y0 + rows * lh + 4)} Z" fill="{PANEL}"/>'
+        css += f".p{li} {{ animation: p{li} {dur}s linear infinite }} @keyframes p{li} {{ to {{ transform: translateX(-{f1(span)}px) }} }} "
+        parts.append(f'<g class="p{li} gl">{shape}{grid_rows(g, b, x0, y0, cw, lh, row0=top)}</g>')
+        if li < 2:  # a band of fog in front of this range
+            fy = y0 + (base - amp * .15) * lh
+            fog = "".join("~" if rnd.random() < .5 else " " for _ in range(2 * cols)).replace("~ ~", "~~~")
+            css += f".f{li} {{ animation: f{li} {dur * .6:.0f}s linear infinite }} @keyframes f{li} {{ to {{ transform: translateX(-{f1(span)}px) }} }} "
+            parts.append(f'<g class="f{li} gl" opacity=".55">{run(fog, x0, fy, cw, TONES[1])}</g>')
+    css += f"""
+    .tw {{ animation: tw 3s {SINE} infinite alternate }} @keyframes tw {{ from {{ opacity: .15 }} to {{ opacity: 1 }} }}
+    """
+    body = f'<g filter="url(#gr)">{"".join(parts)}</g>'
+    return window(W, H, "~/realdust : night", "time, settled.", "VIEW", "RealDust", body, css, gray("gr"))
 
 
-def scene_contours(cols, rows, n):
-    """A height field that drifts, drawn as a topographic map."""
-    sx = 3.4 / cols
-    xs = np.arange(cols)[None, :] * sx
-    ys = np.arange(rows)[:, None] * sx * ASPECT
-    frames = []
-    for k in range(n):
-        t = 2 * math.pi * k / n
-        f = (np.sin(xs * 1.3 + t) + np.sin(ys * 1.9 - t) + .8 * np.sin((xs + ys) * 1.1 + 2 * t)
-             + .6 * np.sin(xs * 2.1 - ys * 1.7 + t) + .9 * np.exp(-((xs - 1.7) ** 2 + (ys - .8) ** 2) * 1.4) * math.cos(t))
-        v = f * 2.2
-        gy, gx = np.gradient(v)  # per cell
+def card_contours():
+    """Two contour maps drifting against each other."""
+    W, H = 400, 300
+    cols = 80
+    x0, y0, cw, lh, rows, fs = grid_metrics(W, H, cols)
+    span = cols * cw
+
+    def field(seed, xs, ys):
+        # products of waves close into islands, the way a real map does
+        rr = np.random.default_rng(seed)
+        p = rr.uniform(0, 6, 6)
+        return (np.sin(2 * math.pi * xs + p[0]) * np.cos(ys * 1.05 + p[1])
+                + .55 * np.sin(2 * math.pi * 2 * xs + p[2]) * np.cos(ys * .7 + p[3])
+                + .3 * np.cos(2 * math.pi * 3 * xs + ys * .5 + p[4]))
+
+    def contour(seed, scale, major_tone, minor_tone):
+        xs = np.arange(2 * cols)[None, :] / cols
+        ys = np.arange(rows)[:, None] * ASPECT / cols * 2 * math.pi
+        v = field(seed, xs, ys) * scale
+        gy, gx = np.gradient(v)
         mag = np.hypot(gx, gy) + 1e-6
-        dist = np.abs(v - np.round(v)) / mag  # in cells from the nearest contour
-        on = dist < .5
-        major = (np.round(v).astype(int) % 4 == 0)
-        ang = (np.degrees(np.arctan2(-gy * ASPECT, gx)) + 180) % 180  # gradient direction on screen
+        on = np.abs(v - np.round(v)) / mag < .48
+        major = np.round(v).astype(int) % 3 == 0
+        ang = (np.degrees(np.arctan2(-gy * ASPECT, gx)) + 180) % 180
         glyph = np.where(ang < 22.5, "|", np.where(ang < 67.5, "\\", np.where(ang < 112.5, "-", np.where(ang < 157.5, "/", "|"))))
         g = np.where(on, glyph, " ")
-        b = np.where(on, np.where(major, .95, .45), 0.0)
-        dots = (~on) & (((np.arange(cols)[None, :] * 3 + np.arange(rows)[:, None] * 7) % 23) == 0)
-        g = np.where(dots, ".", g)
-        b = np.where(dots, .2, b)
-        frames.append((g, b))
-    return frames
+        b = np.where(on, np.where(major, major_tone, minor_tone), 0.0)
+        return g, b
+
+    ga, ba = contour(4, 3.2, .95, .5)
+    gb, bb = contour(9, 2.2, .3, .3)
+    css = f""".gl {{ font: 400 {fs}px {MONO} }}
+    .ca {{ animation: ca 40s linear infinite }} @keyframes ca {{ to {{ transform: translateX(-{f1(span)}px) }} }}
+    .cb {{ animation: cb 64s linear infinite }} @keyframes cb {{ from {{ transform: translateX(-{f1(span)}px) }} to {{ transform: translateX(0) }} }}
+    """
+    body = (f'<g filter="url(#gc)" class="gl"><g class="cb">{grid_rows(gb, bb, x0, y0, cw, lh)}</g>'
+            f'<g class="ca">{grid_rows(ga, ba, x0, y0, cw, lh)}</g></g>')
+    return window(W, H, "~/realworn : erode", "wear, painted on.", "PAINT", "RealWorn", body, css, gray("gc"))
 
 
-def scene_ripple(cols, rows, n):
-    """A drop falls into still water; rings carry outward in perspective."""
-    cx, cy = cols / 2, rows * .58
-    dx = (np.arange(cols)[None, :] - cx) / ASPECT
-    dy = (np.arange(rows)[:, None] - cy) * 3.2
-    r = np.hypot(dx, dy)
-    ang = np.degrees(np.arctan2(dy, dx)) % 180
-    speck = (np.random.default_rng(2).random((rows, cols)) < .035) & (np.arange(rows)[:, None] > 2)
-    frames = []
-    for k in range(n):
-        t = k / n
-        age = t * 34
-        crest = np.cos((r - age) * .75)
-        env = np.exp(-np.abs(r - age * .6) * .05) * (r < age + 1)
-        w = crest * env
-        on = w > .55
-        # the tangent of a ring is perpendicular to the radius
-        glyph = np.where((ang < 25) | (ang > 155), "|", np.where(ang < 65, "/", np.where(ang < 115, "-", "\\")))
-        g = np.where(on, glyph, " ")
-        b = np.where(on, .3 + .7 * np.clip((w - .55) / .45, 0, 1) * np.exp(-r * .01), 0.0)
-        calm = (~on) & speck
-        g = np.where(calm, ".", g)
-        b = np.where(calm, .15, b)
-        if t < .22:  # the drop
-            yy = int(t / .22 * cy)
-            for j, c in enumerate(("o", ":", ".")):
-                if 0 <= yy - j < rows:
-                    g[yy - j, int(cx)] = c
-                    b[yy - j, int(cx)] = 1 - j * .3
-        elif t < .3:
-            for ddx, c in ((-2, "\\"), (0, "|"), (2, "/")):
-                g[int(cy) - 1, int(cx) + ddx] = c
-                b[int(cy) - 1, int(cx) + ddx] = .9
-        frames.append((g, b))
-    return frames
+def card_grass():
+    """Columns of glyph grass, each one leaning as a gust runs through."""
+    W, H = 590, 300
+    cols = 118
+    x0, y0, cw, lh, rows, fs = grid_metrics(W, H, cols)
+    rnd = np.random.default_rng(9)
+    horizon = int(rows * .46)
+    sky = []
+    for _ in range(46):
+        sx, sy = rnd.uniform(x0, W - 14), rnd.uniform(y0, y0 + horizon * lh * .9)
+        tw = rnd.random() < .4
+        sky.append(f'<text{" class=" + chr(34) + "tw" + chr(34) if tw else ""} x="{f1(sx)}" y="{f1(sy)}" fill="{TONES[2] if tw else TONES[1]}" '
+                   f'style="animation-delay:-{rnd.uniform(0, 3):.2f}s">.</text>')
+    mx, my, mr = int(cols * .8), horizon * .42, 3.2
+    gm = np.full((horizon, cols), " ")
+    bm = np.zeros((horizon, cols))
+    for yy in range(horizon):
+        for xx in range(cols):
+            d = math.hypot((xx - mx) / ASPECT, yy - my)
+            if d < mr:
+                nz = math.sqrt(max(0, mr * mr - d * d)) / mr
+                l = min(1, .35 + .65 * (nz * .7 + .3 * (mx - xx) / (mr * ASPECT)))
+                gm[yy, xx] = "@" if l > .8 else ("%" if l > .6 else "#")
+                bm[yy, xx] = l
+            elif d < mr + 1.2:
+                gm[yy, xx] = "."
+                bm[yy, xx] = .3
+    gusts = []
+    for j in range(5):
+        gy = y0 + (1.5 + j * (horizon - 3) / 5) * lh
+        streak = "~--~-  ~-~" if j % 2 else "~-~--~"
+        gusts.append(f'<g class="gu" style="animation-delay:-{j * 1.3 + rnd.uniform(0, 1):.2f}s">{run(streak, W, gy, cw, TONES[1])}</g>')
+    T = 1.6
+    blades = []
+    for layer, (amp, tone_tip, tone_mid, tone_base, hscale, off) in enumerate(((5, 1, .5, .25, .55, .5), (11, 3, 2, 0, 1.0, 0))):
+        heights = (rows - horizon - 1) * hscale * (.55 + .45 * rnd.random(cols))
+        for xx in range(cols):
+            x = x0 + (xx + off) * cw
+            h = int(round(heights[xx]))
+            ts = []
+            for q in range(h):
+                yy = rows - h + q
+                d = q / max(h, 1)
+                c = "|" if d < .2 else ("!" if d < .5 and (xx + q) % 3 == 0 else ("|" if d < .55 else (";" if (xx + q) % 4 else ":")))
+                lv = tone_tip if d < .2 else (tone_mid if d < .55 else tone_base)
+                lv = int(lv) if layer else [0, 1, 1, 0][min(3, int(lv * 3))]
+                ts.append(f'<tspan x="{f1(x)}" y="{f1(y0 + (yy + 1) * lh - lh * .24)}" fill="{TONES[lv]}">{c}</tspan>')
+            lag = xx / cols * 1.2
+            blades.append(f'<text class="bl" style="--a:{amp * rnd.uniform(.7, 1.15):.1f};animation-delay:{lag - 2 * T:.2f}s">{"".join(ts)}</text>')
+    ground = run("_" * cols, x0, y0 + (horizon + 1) * lh - lh * .24, cw, TONES[0])
+    css = f""".gl {{ font: 400 {fs}px {MONO} }}
+    .bl {{ transform-box: fill-box; transform-origin: 50% 100%; animation: sw {T}s {SINE} infinite alternate }}
+    @keyframes sw {{ from {{ transform: skewX(calc(var(--a) * .25deg)) }} to {{ transform: skewX(calc(var(--a) * -1deg)) }} }}
+    .gu {{ animation: gu 6s linear infinite }} @keyframes gu {{ from {{ transform: translateX(0) }} to {{ transform: translateX(-{W + 80}px) }} }}
+    .tw {{ animation: tw 3s {SINE} infinite alternate }} @keyframes tw {{ from {{ opacity: .15 }} to {{ opacity: 1 }} }}
+    """
+    body = (f'<g filter="url(#gg)" class="gl">{"".join(sky)}{grid_rows(gm, bm, x0, y0, cw, lh)}{"".join(gusts)}'
+            f'{ground}{"".join(blades)}</g>')
+    return window(W, H, "~/swayfield : wind", "wind you can direct.", "WIND", "Swayfield", body, css, gray("gg"))
 
 
-# ---------------------------------------------------------------- cards
-
-def ascii_card(w, h, scene, cols, n, period, title, mode, name, tag):
-    top, bot = 34, h - 30
-    cw = (w - 28) / cols
-    lh = cw * ASPECT
-    rows = int((bot - top) / lh)
-    top += ((bot - top) - rows * lh) / 2
-    frames = scene(cols, rows, n)
-    fs = round(cw / .6, 2)
-    body, css = ascii_block(frames, 14, top, cw, lh, fs, period, "a")
-    return window(w, h, title, tag, mode, name, body, css)
+def card_ripple():
+    """A drop falls into still water; rings of glyphs carry outward."""
+    W, H = 400, 300
+    T = 5.0
+    cx, cy = W / 2, 34 + (H - 64) * .6
+    rnd = np.random.default_rng(2)
+    fs = 10
+    calm = []
+    for _ in range(90):
+        x, y = rnd.uniform(16, W - 16), rnd.uniform(cy - 70, H - 36)
+        calm.append(f'<text x="{f1(x)}" y="{f1(y)}" fill="{TONES[0]}">{"." if rnd.random() < .8 else "-"}</text>')
+    rings = []
+    for ri, (off, rmax, n) in enumerate(((0, 240, 64), (.38, 228, 60), (.76, 214, 56))):
+        for i in range(n):
+            th = 2 * math.pi * i / n
+            dx, dy = rmax * math.cos(th), rmax * .23 * math.sin(th)
+            tx, ty = -math.sin(th), .23 * math.cos(th)
+            a = (math.degrees(math.atan2(-ty, tx)) + 180) % 180
+            ch = "-" if a < 20 or a > 160 else ("/" if a < 70 else ("|" if a < 110 else "\\"))
+            tone = TONES[3] if ri == 0 else TONES[2 if ri == 1 else 1]
+            rings.append(f'<text class="rg" x="{f1(cx)}" y="{f1(cy)}" fill="{tone}" '
+                         f'style="--dx:{dx:.1f};--dy:{dy:.1f};animation-delay:{off - T:.2f}s">{ch}</text>')
+    css = f"""
+    .wt text {{ font: 700 {fs}px {MONO}; text-anchor: middle; dominant-baseline: central }}
+    .rg {{ animation: rg {T}s cubic-bezier(.2,.55,.35,1) infinite }}
+    @keyframes rg {{
+      0% {{ transform: translate(0, 0); opacity: 0 }}
+      2% {{ opacity: 1 }}
+      82% {{ transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)); opacity: 0 }}
+      100% {{ transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)); opacity: 0 }}
+    }}
+    .drop {{ animation: drop {T}s cubic-bezier(.55,0,1,.45) infinite }}
+    @keyframes drop {{ 0%, 84% {{ transform: translateY(-{f1(cy - 40)}px); opacity: 0 }} 85% {{ opacity: 1 }} 100% {{ transform: translateY(0); opacity: 1 }} }}
+    .spl {{ animation: spl {T}s linear infinite }}
+    @keyframes spl {{ 0% {{ opacity: 1; transform: translateY(0) }} 8% {{ opacity: 0; transform: translateY(-6px) }} 100% {{ opacity: 0 }} }}
+    """
+    body = f"""<g filter="url(#gw)" class="wt">
+    {"".join(calm)}
+    {"".join(rings)}
+    <g class="drop"><text x="{f1(cx)}" y="{f1(cy - 10)}" fill="{FG}">o</text><text x="{f1(cx)}" y="{f1(cy - 22)}" fill="{TONES[1]}">:</text></g>
+    <g class="spl"><text x="{f1(cx - 9)}" y="{f1(cy - 9)}" fill="{FG}">\\</text><text x="{f1(cx)}" y="{f1(cy - 13)}" fill="{FG}">|</text><text x="{f1(cx + 9)}" y="{f1(cy - 9)}" fill="{FG}">/</text></g>
+    </g>"""
+    return window(W, H, "~/realindex : drop", "drop it. it's there.", "SYNC", "RealIndex", body, css, gray("gw"))
 
 
 def market():
@@ -608,7 +673,7 @@ def market():
     span = P * cw
     dur = P * .25
     css = f"""
-    .scroll {{ animation: scroll {dur}s steps({P}) infinite }}
+    .scroll {{ animation: scroll {dur * 1.6:.1f}s linear infinite }}
     @keyframes scroll {{ to {{ transform: translateX(-{f1(span)}px) }} }}
     .lbl {{ font: 400 10px {MONO} }}
     .blink {{ animation: blink 1s steps(1) infinite }} @keyframes blink {{ 50% {{ opacity: 0 }} }}
@@ -729,17 +794,12 @@ def heading(num, title):
 def main():
     files = {
         "hero.svg": hero(),
-        "card-ps2cc.svg": ascii_card(590, 300, scene_donut, 118, 40, 4,
-                                      "~/ps2cc : render.c", "3D", "PS2CC", "characters from another era."),
+        "card-ps2cc.svg": card_torus(),
         "card-shortcircuit.svg": market(),
-        "card-realworn.svg": ascii_card(400, 300, scene_contours, 80, 24, 4.8,
-                                         "~/realworn : erode", "PAINT", "RealWorn", "wear, painted on."),
-        "card-realdust.svg": ascii_card(590, 300, scene_terrain, 124, 24, 4.8,
-                                         "~/realdust : night", "VIEW", "RealDust", "time, settled."),
-        "card-swayfield.svg": ascii_card(590, 300, scene_grass, 118, 24, 3.6,
-                                          "~/swayfield : wind", "WIND", "Swayfield", "wind you can direct."),
-        "card-realindex.svg": ascii_card(400, 300, scene_ripple, 80, 30, 4.5,
-                                          "~/realindex : drop", "SYNC", "RealIndex", "drop it. it's there."),
+        "card-realworn.svg": card_contours(),
+        "card-realdust.svg": card_ranges(),
+        "card-swayfield.svg": card_grass(),
+        "card-realindex.svg": card_ripple(),
         "card-stack.svg": neofetch(),
         "btn-portfolio.svg": button("portfolio"),
         "btn-linkedin.svg": button("linkedin"),

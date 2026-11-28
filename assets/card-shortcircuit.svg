@@ -3,15 +3,14 @@
   <style>
     .m { font-family: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
     
-    .scroll { animation: scroll 12.0s steps(48) infinite }
+    .scroll { animation: scroll 19.2s linear infinite }
     @keyframes scroll { to { transform: translateX(-345.6px) } }
     .lbl { font: 400 10px ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
     .blink { animation: blink 1s steps(1) infinite } @keyframes blink { 50% { opacity: 0 } }
     
     
     @media (prefers-reduced-motion: reduce) {
-      * { animation: none !important }
-      .fr { opacity: 0 } .fr0 { opacity: 1 }
+      * { animation-play-state: paused !important }
     }
   </style>
   <defs><pattern id="dots" width="7.2" height="7" patternUnits="userSpaceOnUse" x="18" y="236">

@@ -10,8 +10,7 @@
     
     
     @media (prefers-reduced-motion: reduce) {
-      * { animation: none !important }
-      .fr { opacity: 0 } .fr0 { opacity: 1 }
+      * { animation-play-state: paused !important }
     }
   </style>
   <defs></defs>
