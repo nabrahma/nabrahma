@@ -136,7 +136,7 @@ def hero():
     """
     My kitchen render at 3am, brought to life. Every overlay is drawn in the
     render's own 1920 x 1006 pixel space inside one scaled group, so it sits
-    exactly on the thing it animates.
+    exactly on the thing it animates. Many layers, each kept faint.
     """
     import base64
     import io
@@ -152,6 +152,7 @@ def hero():
     src.save(buf, "JPEG", quality=80, optimize=True, progressive=True)
     uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
     rnd = random.Random(7)
+    HUM = 7  # the fridge's clock: its glow, beams, floor and the room's dip all share it
 
     # the fan in the vent: backlight, four blades turning, slats in front
     vx0, vy0, vx1, vy1 = 966, 173, 1042, 223
@@ -161,62 +162,95 @@ def hero():
     blades = "".join(f'<path d="{blade}" transform="rotate({a} {fcx} {fcy})"/>' for a in (0, 90, 180, 270))
     slats = "".join(f'<rect x="{vx0}" y="{y}" width="{vx1 - vx0}" height="2.2"/>' for y in range(176, 223, 6))
     vent = f"""
+    <ellipse class="strobe" cx="{fcx}" cy="{fcy + 14}" rx="120" ry="78" fill="url(#ventlight)"/>
     <g clip-path="url(#vent)">
       <rect x="{vx0}" y="{vy0}" width="{vx1 - vx0}" height="{vy1 - vy0}" fill="url(#backlight)"/>
       <g class="fan" fill="#07090c">{blades}<circle cx="{fcx}" cy="{fcy}" r="4.5"/></g>
       <g fill="#0b0e12" opacity=".92">{slats}<rect x="{fcx - 1.2}" y="{vy0}" width="2.4" height="{vy1 - vy0}"/></g>
     </g>"""
 
-    # dust in the fridge light, and cold air rolling out along the floor
+    # dust: most of it in the fridge light, a little everywhere else
     motes = []
-    for i in range(46):
-        x, y = rnd.uniform(905, 1240), rnd.uniform(400, 860)
-        r = rnd.choice([1.4, 1.8, 2.2, 2.8, 3.4])
-        dur = rnd.choice([9, 12, 18])
-        dx, dy = rnd.uniform(-26, 26), rnd.uniform(-40, 10)
+    for i in range(96):
+        if i < 70:
+            x, y = rnd.uniform(890, 1260), rnd.uniform(380, 880)
+        else:
+            x, y = rnd.uniform(300, 1500), rnd.uniform(150, 900)
+        r = rnd.choice([1.2, 1.6, 2, 2.4, 3, 3.8])
+        dur = rnd.choice([8, 12, 16, 24])
+        dx, dy = rnd.uniform(-34, 34), rnd.uniform(-48, 14)
         motes.append(f'<circle class="mote" cx="{f1(x)}" cy="{f1(y)}" r="{r}" fill="url(#mote)" '
-                     f'style="--dx:{dx:.0f}px;--dy:{dy:.0f}px;animation-duration:{dur}s,{dur / 3:.0f}s;'
-                     f'animation-delay:-{rnd.uniform(0, dur):.1f}s,-{rnd.uniform(0, 3):.1f}s"/>')
-    fog = "".join(f'<ellipse class="fog" cx="1060" cy="{868 + k * 6}" rx="190" ry="26" fill="url(#cold)" '
-                  f'style="animation-delay:-{k * 3.2:.1f}s;--dir:{(-1) ** k}"/>' for k in range(4))
+                     f'style="--dx:{dx:.0f}px;--dy:{dy:.0f}px;animation-duration:{dur}s,{dur / 4:.0f}s;'
+                     f'animation-delay:-{rnd.uniform(0, dur):.1f}s,-{rnd.uniform(0, 4):.1f}s"/>')
+    # out of focus specks drifting right past the lens
+    bokeh = []
+    for _ in range(9):
+        x, y = rnd.uniform(100, 1800), rnd.uniform(80, 920)
+        r = rnd.uniform(36, 92)
+        dur = rnd.choice([28, 36, 44])
+        bokeh.append(f'<circle class="bok" cx="{f1(x)}" cy="{f1(y)}" r="{f1(r)}" fill="url(#bokeh)" '
+                     f'style="--dx:{rnd.uniform(-160, 160):.0f}px;--dy:{rnd.uniform(-60, 40):.0f}px;'
+                     f'animation-duration:{dur}s;animation-delay:-{rnd.uniform(0, dur):.1f}s"/>')
+    # cold air rolling out of the fridge and along the floor
+    fog = "".join(f'<ellipse class="fog" cx="{1050 + rnd.uniform(-40, 40):.0f}" cy="{862 + k * 7}" rx="{rnd.uniform(170, 230):.0f}" ry="{rnd.uniform(22, 32):.0f}" '
+                  f'fill="url(#cold)" style="animation-delay:-{k * 2.3:.1f}s;--dir:{(-1) ** k * rnd.uniform(.7, 1.1):.2f}"/>'
+                  for k in range(6))
+
+    # one flicker shape, reused at different strengths by everything on the fridge's clock
+    def hum(name, lo, hi, dip):
+        return (f"@keyframes {name} {{ 0% {{ opacity: {lo} }} 22% {{ opacity: {hi} }} 44% {{ opacity: {hi} }} "
+                f"45% {{ opacity: {dip} }} 46.2% {{ opacity: {hi} }} 47.4% {{ opacity: {dip * 1.4:.3f} }} 49% {{ opacity: {hi} }} "
+                f"74% {{ opacity: {lo} }} 86% {{ opacity: {hi} }} 86.8% {{ opacity: {dip * 1.8:.3f} }} 87.6% {{ opacity: {hi} }} "
+                f"100% {{ opacity: {lo} }} }}")
 
     css = f"""
     .bar {{ font: 400 10.5px {MONO} }}
     .push {{ transform-origin: 1045px 560px; animation: push 32s {SINE} infinite alternate }}
-    @keyframes push {{ to {{ transform: scale(1.045) }} }}
+    @keyframes push {{ to {{ transform: scale(1.05) }} }}
+    .hand {{ transform-origin: 1000px 520px; animation: hand 11s ease-in-out infinite }}
+    @keyframes hand {{
+      0%, 100% {{ transform: translate(0, 0) rotate(0deg) }}
+      23% {{ transform: translate(4px, -2px) rotate(.08deg) }}
+      51% {{ transform: translate(-3px, 2px) rotate(-.1deg) }}
+      77% {{ transform: translate(2px, 3px) rotate(.05deg) }}
+    }}
     .fan {{ transform-origin: {fcx}px {fcy}px; animation: spin 1.8s linear infinite }}
     @keyframes spin {{ to {{ transform: rotate(360deg) }} }}
-    .glow {{ mix-blend-mode: screen; animation: hum 7s linear infinite }}
-    @keyframes hum {{
-      0% {{ opacity: .5 }} 30% {{ opacity: .62 }} 46% {{ opacity: .62 }} 47% {{ opacity: .2 }}
-      48% {{ opacity: .6 }} 49.5% {{ opacity: .3 }} 51% {{ opacity: .62 }} 75% {{ opacity: .5 }} 100% {{ opacity: .5 }}
-    }}
-    .sweep {{ mix-blend-mode: screen; animation: sweep 13s cubic-bezier(.45,0,.55,1) infinite }}
-    @keyframes sweep {{
-      0%, 58% {{ transform: translateX(-260px); opacity: 0 }}
-      61% {{ opacity: 1 }} 72% {{ opacity: 1 }}
-      76% {{ transform: translateX(520px); opacity: 0 }} 100% {{ transform: translateX(520px); opacity: 0 }}
-    }}
-    .spill {{ mix-blend-mode: screen; animation: spill 13s cubic-bezier(.45,0,.55,1) infinite }}
-    @keyframes spill {{ 0%, 58% {{ opacity: 0 }} 66% {{ opacity: .5 }} 76%, 100% {{ opacity: 0 }} }}
+    .strobe {{ mix-blend-mode: screen; animation: strobe .45s linear infinite }}
+    @keyframes strobe {{ 0%, 100% {{ opacity: .35 }} 50% {{ opacity: .8 }} }}
+    .glow {{ mix-blend-mode: screen; animation: glow {HUM}s linear infinite }}
+    {hum("glow", .55, .85, .2)}
+    .beam {{ mix-blend-mode: screen; animation: beam {HUM}s linear infinite }}
+    {hum("beam", .55, .9, .15)}
+    .floor {{ mix-blend-mode: screen; animation: floor {HUM}s linear infinite }}
+    {hum("floor", .5, .85, .2)}
+    .dip {{ animation: dip {HUM}s linear infinite }}
+    @keyframes dip {{ 0%, 44.9% {{ opacity: 0 }} 45% {{ opacity: .22 }} 46.2% {{ opacity: 0 }} 47.4% {{ opacity: .14 }} 49% {{ opacity: 0 }}
+                      86.7% {{ opacity: 0 }} 86.8% {{ opacity: .1 }} 87.6% {{ opacity: 0 }} 100% {{ opacity: 0 }} }}
     .buzz {{ animation: buzz 9s steps(1) infinite }}
     @keyframes buzz {{
-      0% {{ opacity: 0 }} 70% {{ opacity: 0 }} 70.6% {{ opacity: .75 }} 71.2% {{ opacity: .1 }}
-      72% {{ opacity: .6 }} 72.4% {{ opacity: 0 }} 100% {{ opacity: 0 }}
+      0% {{ opacity: 0 }} 30% {{ opacity: 0 }} 30.4% {{ opacity: .35 }} 30.9% {{ opacity: 0 }}
+      70% {{ opacity: 0 }} 70.6% {{ opacity: .6 }} 71.2% {{ opacity: .1 }} 72% {{ opacity: .45 }} 72.4% {{ opacity: 0 }} 100% {{ opacity: 0 }}
     }}
     .mote {{ animation-name: drift, twinkle; animation-timing-function: {SINE}; animation-iteration-count: infinite;
              animation-direction: alternate }}
     @keyframes drift {{ to {{ transform: translate(var(--dx), var(--dy)) }} }}
-    @keyframes twinkle {{ from {{ opacity: .15 }} to {{ opacity: .85 }} }}
-    .fog {{ mix-blend-mode: screen; transform-box: fill-box; transform-origin: center;
-            animation: fog 12.8s {SINE} infinite }}
+    @keyframes twinkle {{ from {{ opacity: .12 }} to {{ opacity: .85 }} }}
+    .bok {{ animation: bok 30s {SINE} infinite alternate }}
+    @keyframes bok {{ from {{ transform: translate(0, 0) }} to {{ transform: translate(var(--dx), var(--dy)) }} }}
+    .fog {{ mix-blend-mode: screen; transform-box: fill-box; transform-origin: center; animation: fog 13.8s {SINE} infinite }}
     @keyframes fog {{
-      0% {{ transform: translateX(0) scale(.6); opacity: 0 }}
-      30% {{ opacity: .8 }}
-      100% {{ transform: translateX(calc(var(--dir) * 230px)) scale(1.7); opacity: 0 }}
+      0% {{ transform: translateX(0) scale(.55); opacity: 0 }}
+      30% {{ opacity: .9 }}
+      100% {{ transform: translateX(calc(var(--dir) * 250px)) scale(1.8); opacity: 0 }}
+    }}
+    .grain {{ mix-blend-mode: overlay; animation: grain .5s steps(1) infinite }}
+    @keyframes grain {{
+      0% {{ transform: translate(0, 0) }} 20% {{ transform: translate(-37px, 21px) }} 40% {{ transform: translate(53px, -44px) }}
+      60% {{ transform: translate(-71px, -13px) }} 80% {{ transform: translate(19px, 66px) }}
     }}
     .vig {{ animation: vig 8s {SINE} infinite alternate }}
-    @keyframes vig {{ from {{ opacity: .75 }} to {{ opacity: 1 }} }}
+    @keyframes vig {{ from {{ opacity: .8 }} to {{ opacity: 1 }} }}
     .blink {{ animation: blink 1s steps(1) infinite }}
     @keyframes blink {{ 50% {{ opacity: 0 }} }}
     .rec {{ animation: blink 2s steps(1) infinite }}
@@ -229,35 +263,44 @@ def hero():
     <clipPath id="frame"><rect width="{W}" height="{H}" rx="10"/></clipPath>
     <clipPath id="scene"><rect y="{BAR_H}" width="{W}" height="{SH}"/></clipPath>
     <clipPath id="vent"><rect x="{vx0}" y="{vy0}" width="{vx1 - vx0}" height="{vy1 - vy0}"/></clipPath>
-    <clipPath id="curtain"><rect x="872" y="258" width="286" height="146"/></clipPath>
     <radialGradient id="backlight"><stop offset="0" stop-color="#eef3f6"/><stop offset="1" stop-color="#b4c0c8"/></radialGradient>
+    <radialGradient id="ventlight"><stop offset="0" stop-color="#cfdbe6" stop-opacity=".13"/><stop offset="1" stop-color="#cfdbe6" stop-opacity="0"/></radialGradient>
     <radialGradient id="fridge" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#cfe0ff" stop-opacity=".5"/><stop offset=".45" stop-color="#9fb8e0" stop-opacity=".16"/><stop offset="1" stop-color="#9fb8e0" stop-opacity="0"/>
+      <stop offset="0" stop-color="#cfe0ff" stop-opacity=".3"/><stop offset=".45" stop-color="#9fb8e0" stop-opacity=".09"/><stop offset="1" stop-color="#9fb8e0" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fff6e0" stop-opacity="0"/><stop offset=".5" stop-color="#fff6e0" stop-opacity=".55"/><stop offset="1" stop-color="#fff6e0" stop-opacity="0"/>
-    </linearGradient>
-    <radialGradient id="spillg"><stop offset="0" stop-color="#fff2d6" stop-opacity=".22"/><stop offset="1" stop-color="#fff2d6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shaft" cx=".5" cy=".2" r=".7">
+      <stop offset="0" stop-color="#d6e4ff" stop-opacity=".09"/><stop offset="1" stop-color="#d6e4ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="floorg"><stop offset="0" stop-color="#c7d8f5" stop-opacity=".12"/><stop offset="1" stop-color="#c7d8f5" stop-opacity="0"/></radialGradient>
     <radialGradient id="mote"><stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#eef4ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="cold"><stop offset="0" stop-color="#dfeaff" stop-opacity=".16"/><stop offset="1" stop-color="#dfeaff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bokeh"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".045"/><stop offset=".8" stop-color="#dfe8ff" stop-opacity=".03"/><stop offset="1" stop-color="#dfe8ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cold"><stop offset="0" stop-color="#dfeaff" stop-opacity=".13"/><stop offset="1" stop-color="#dfeaff" stop-opacity="0"/></radialGradient>
     <radialGradient id="vg" cx=".5" cy=".52" r=".72">
       <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/>
-    </radialGradient>"""
+    </radialGradient>
+    <filter id="noise" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="1" seed="3" stitchTiles="stitch"/>
+      <feColorMatrix values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1"/>
+    </filter>
+    <pattern id="grainp" width="180" height="180" patternUnits="userSpaceOnUse"><rect width="180" height="180" filter="url(#noise)"/></pattern>"""
 
     scene = f"""
     <g transform="translate(0 {BAR_H}) scale({s:.6f})">
-      <g class="push">
+      <g class="push"><g class="hand">
         <image href="{uri}" width="{IW}" height="{IH}"/>
         {vent}
         <ellipse class="glow" cx="1050" cy="630" rx="380" ry="440" fill="url(#fridge)"/>
-        <g clip-path="url(#curtain)"><g class="sweep"><rect x="760" y="250" width="200" height="160" fill="url(#beam)"/></g></g>
-        <ellipse class="spill" cx="1010" cy="240" rx="420" ry="120" fill="url(#spillg)"/>
+        <ellipse class="beam" cx="1050" cy="880" rx="520" ry="200" fill="url(#shaft)"/>
+        <ellipse class="floor" cx="1060" cy="930" rx="330" ry="70" fill="url(#floorg)"/>
         <g class="buzz"><path d="M330 140 L510 140 L515 300 L330 300 Z" fill="#05070a" opacity=".85"/></g>
         {fog}
         {"".join(motes)}
-      </g>
+        {"".join(bokeh)}
+      </g></g>
+      <rect class="dip" width="{IW}" height="{IH}" fill="#000"/>
       <rect class="vig" width="{IW}" height="{IH}" fill="url(#vg)"/>
-    </g>"""
+    </g>
+    <g opacity=".05"><rect class="grain" x="-100" y="-100" width="{W + 200}" height="{H + 200}" fill="url(#grainp)"/></g>"""
 
     top = f"""
     <rect width="{W}" height="{BAR_H}" fill="{BAR}"/><line x1="0" x2="{W}" y1="{BAR_H}" y2="{BAR_H}" stroke="{LINE}"/>
@@ -297,7 +340,7 @@ def hero():
     {bottom}
   </g>
   <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="10" fill="none" stroke="{LINE}"/>"""
-    return svg(W, H, "nabrahma. A kitchen at 3am that I built and rendered in 3D: an open fridge, a fan turning in the vent, headlights passing over the curtain.", body, css, defs)
+    return svg(W, H, "nabrahma. A kitchen at 3am that I built and rendered in 3D: an open fridge humming, a fan turning in the vent, dust in the light.", body, css, defs)
 
 
 # ---------------------------------------------------------------- smooth cards

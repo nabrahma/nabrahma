@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/hero.svg" width="100%" alt="nabrahma. A kitchen at 3am that I built and rendered in 3D, animated: the fridge light hums, a fan turns in the vent, headlights pass over the curtain." />
+<img src="assets/hero.svg" width="100%" alt="nabrahma. A kitchen at 3am that I built and rendered in 3D, animated: the fridge light hums, a fan turns in the vent, dust drifts in the light." />
 
 <a href="https://portfolio-nabaskarbrahma.vercel.app/"><img src="assets/btn-portfolio.svg" height="34" alt="Portfolio" /></a>
 <a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="34" alt="LinkedIn" /></a>
