@@ -152,7 +152,7 @@ def hero():
     src.save(buf, "JPEG", quality=80, optimize=True, progressive=True)
     uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
     rnd = random.Random(7)
-    HUM = 7  # the fridge's clock: its glow, beams, floor and the room's dip all share it
+    HUM = 7  # the fridge's clock: the room dips with its flicker
 
     # the fan in the vent: backlight, four blades turning, slats in front
     vx0, vy0, vx1, vy1 = 966, 173, 1042, 223
@@ -162,7 +162,6 @@ def hero():
     blades = "".join(f'<path d="{blade}" transform="rotate({a} {fcx} {fcy})"/>' for a in (0, 90, 180, 270))
     slats = "".join(f'<rect x="{vx0}" y="{y}" width="{vx1 - vx0}" height="2.2"/>' for y in range(176, 223, 6))
     vent = f"""
-    <ellipse class="strobe" cx="{fcx}" cy="{fcy + 14}" rx="120" ry="78" fill="url(#ventlight)"/>
     <g clip-path="url(#vent)">
       <rect x="{vx0}" y="{vy0}" width="{vx1 - vx0}" height="{vy1 - vy0}" fill="url(#backlight)"/>
       <g class="fan" fill="#07090c">{blades}<circle cx="{fcx}" cy="{fcy}" r="4.5"/></g>
@@ -176,32 +175,16 @@ def hero():
             x, y = rnd.uniform(890, 1260), rnd.uniform(380, 880)
         else:
             x, y = rnd.uniform(300, 1500), rnd.uniform(150, 900)
-        r = rnd.choice([1.2, 1.6, 2, 2.4, 3, 3.8])
+        r = rnd.choice([.9, 1.1, 1.3, 1.6, 1.9])
         dur = rnd.choice([8, 12, 16, 24])
         dx, dy = rnd.uniform(-34, 34), rnd.uniform(-48, 14)
         motes.append(f'<circle class="mote" cx="{f1(x)}" cy="{f1(y)}" r="{r}" fill="url(#mote)" '
                      f'style="--dx:{dx:.0f}px;--dy:{dy:.0f}px;animation-duration:{dur}s,{dur / 4:.0f}s;'
                      f'animation-delay:-{rnd.uniform(0, dur):.1f}s,-{rnd.uniform(0, 4):.1f}s"/>')
-    # out of focus specks drifting right past the lens
-    bokeh = []
-    for _ in range(9):
-        x, y = rnd.uniform(100, 1800), rnd.uniform(80, 920)
-        r = rnd.uniform(36, 92)
-        dur = rnd.choice([28, 36, 44])
-        bokeh.append(f'<circle class="bok" cx="{f1(x)}" cy="{f1(y)}" r="{f1(r)}" fill="url(#bokeh)" '
-                     f'style="--dx:{rnd.uniform(-160, 160):.0f}px;--dy:{rnd.uniform(-60, 40):.0f}px;'
-                     f'animation-duration:{dur}s;animation-delay:-{rnd.uniform(0, dur):.1f}s"/>')
     # cold air rolling out of the fridge and along the floor
     fog = "".join(f'<ellipse class="fog" cx="{1050 + rnd.uniform(-40, 40):.0f}" cy="{862 + k * 7}" rx="{rnd.uniform(170, 230):.0f}" ry="{rnd.uniform(22, 32):.0f}" '
                   f'fill="url(#cold)" style="animation-delay:-{k * 2.3:.1f}s;--dir:{(-1) ** k * rnd.uniform(.7, 1.1):.2f}"/>'
                   for k in range(6))
-
-    # one flicker shape, reused at different strengths by everything on the fridge's clock
-    def hum(name, lo, hi, dip):
-        return (f"@keyframes {name} {{ 0% {{ opacity: {lo} }} 22% {{ opacity: {hi} }} 44% {{ opacity: {hi} }} "
-                f"45% {{ opacity: {dip} }} 46.2% {{ opacity: {hi} }} 47.4% {{ opacity: {dip * 1.4:.3f} }} 49% {{ opacity: {hi} }} "
-                f"74% {{ opacity: {lo} }} 86% {{ opacity: {hi} }} 86.8% {{ opacity: {dip * 1.8:.3f} }} 87.6% {{ opacity: {hi} }} "
-                f"100% {{ opacity: {lo} }} }}")
 
     css = f"""
     .bar {{ font: 400 10.5px {MONO} }}
@@ -216,14 +199,6 @@ def hero():
     }}
     .fan {{ transform-origin: {fcx}px {fcy}px; animation: spin 1.8s linear infinite }}
     @keyframes spin {{ to {{ transform: rotate(360deg) }} }}
-    .strobe {{ mix-blend-mode: screen; animation: strobe .45s linear infinite }}
-    @keyframes strobe {{ 0%, 100% {{ opacity: .35 }} 50% {{ opacity: .8 }} }}
-    .glow {{ mix-blend-mode: screen; animation: glow {HUM}s linear infinite }}
-    {hum("glow", .55, .85, .2)}
-    .beam {{ mix-blend-mode: screen; animation: beam {HUM}s linear infinite }}
-    {hum("beam", .55, .9, .15)}
-    .floor {{ mix-blend-mode: screen; animation: floor {HUM}s linear infinite }}
-    {hum("floor", .5, .85, .2)}
     .dip {{ animation: dip {HUM}s linear infinite }}
     @keyframes dip {{ 0%, 44.9% {{ opacity: 0 }} 45% {{ opacity: .22 }} 46.2% {{ opacity: 0 }} 47.4% {{ opacity: .14 }} 49% {{ opacity: 0 }}
                       86.7% {{ opacity: 0 }} 86.8% {{ opacity: .1 }} 87.6% {{ opacity: 0 }} 100% {{ opacity: 0 }} }}
@@ -235,9 +210,7 @@ def hero():
     .mote {{ animation-name: drift, twinkle; animation-timing-function: {SINE}; animation-iteration-count: infinite;
              animation-direction: alternate }}
     @keyframes drift {{ to {{ transform: translate(var(--dx), var(--dy)) }} }}
-    @keyframes twinkle {{ from {{ opacity: .12 }} to {{ opacity: .85 }} }}
-    .bok {{ animation: bok 30s {SINE} infinite alternate }}
-    @keyframes bok {{ from {{ transform: translate(0, 0) }} to {{ transform: translate(var(--dx), var(--dy)) }} }}
+    @keyframes twinkle {{ from {{ opacity: .1 }} to {{ opacity: .7 }} }}
     .fog {{ mix-blend-mode: screen; transform-box: fill-box; transform-origin: center; animation: fog 13.8s {SINE} infinite }}
     @keyframes fog {{
       0% {{ transform: translateX(0) scale(.55); opacity: 0 }}
@@ -264,16 +237,7 @@ def hero():
     <clipPath id="scene"><rect y="{BAR_H}" width="{W}" height="{SH}"/></clipPath>
     <clipPath id="vent"><rect x="{vx0}" y="{vy0}" width="{vx1 - vx0}" height="{vy1 - vy0}"/></clipPath>
     <radialGradient id="backlight"><stop offset="0" stop-color="#eef3f6"/><stop offset="1" stop-color="#b4c0c8"/></radialGradient>
-    <radialGradient id="ventlight"><stop offset="0" stop-color="#cfdbe6" stop-opacity=".13"/><stop offset="1" stop-color="#cfdbe6" stop-opacity="0"/></radialGradient>
-    <radialGradient id="fridge" cx=".5" cy=".5" r=".5">
-      <stop offset="0" stop-color="#cfe0ff" stop-opacity=".3"/><stop offset=".45" stop-color="#9fb8e0" stop-opacity=".09"/><stop offset="1" stop-color="#9fb8e0" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="shaft" cx=".5" cy=".2" r=".7">
-      <stop offset="0" stop-color="#d6e4ff" stop-opacity=".09"/><stop offset="1" stop-color="#d6e4ff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="floorg"><stop offset="0" stop-color="#c7d8f5" stop-opacity=".12"/><stop offset="1" stop-color="#c7d8f5" stop-opacity="0"/></radialGradient>
-    <radialGradient id="mote"><stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#eef4ff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="bokeh"><stop offset="0" stop-color="#dfe8ff" stop-opacity=".045"/><stop offset=".8" stop-color="#dfe8ff" stop-opacity=".03"/><stop offset="1" stop-color="#dfe8ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mote"><stop offset="0" stop-color="#eef4ff"/><stop offset=".6" stop-color="#eef4ff" stop-opacity=".6"/><stop offset="1" stop-color="#eef4ff" stop-opacity="0"/></radialGradient>
     <radialGradient id="cold"><stop offset="0" stop-color="#dfeaff" stop-opacity=".13"/><stop offset="1" stop-color="#dfeaff" stop-opacity="0"/></radialGradient>
     <radialGradient id="vg" cx=".5" cy=".52" r=".72">
       <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/>
@@ -289,13 +253,9 @@ def hero():
       <g class="push"><g class="hand">
         <image href="{uri}" width="{IW}" height="{IH}"/>
         {vent}
-        <ellipse class="glow" cx="1050" cy="630" rx="380" ry="440" fill="url(#fridge)"/>
-        <ellipse class="beam" cx="1050" cy="880" rx="520" ry="200" fill="url(#shaft)"/>
-        <ellipse class="floor" cx="1060" cy="930" rx="330" ry="70" fill="url(#floorg)"/>
         <g class="buzz"><path d="M330 140 L510 140 L515 300 L330 300 Z" fill="#05070a" opacity=".85"/></g>
         {fog}
         {"".join(motes)}
-        {"".join(bokeh)}
       </g></g>
       <rect class="dip" width="{IW}" height="{IH}" fill="#000"/>
       <rect class="vig" width="{IW}" height="{IH}" fill="url(#vg)"/>
