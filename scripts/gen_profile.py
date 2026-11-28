@@ -132,181 +132,172 @@ def window(w, h, title, tag, mode, name, body, css="", defs="", label=""):
 
 # ---------------------------------------------------------------- hero
 
-def ring_arc(cx, cy, rx, ry, upper):
-    sweep = 1 if upper else 0
-    return f"M{f1(cx - rx)} {f1(cy)} A{f1(rx)} {f1(ry)} 0 0 {sweep} {f1(cx + rx)} {f1(cy)}"
-
-
 def hero():
-    W, H = 1000, 560
-    rnd = random.Random(42)
-    css = f"""
-    .bar {{ font: 400 10.5px {MONO} }}
-    .tw {{ animation: tw 4s ease-in-out infinite alternate }}
-    @keyframes tw {{ from {{ opacity: .15 }} to {{ opacity: 1 }} }}
-    .rip {{ transform-origin: 500px 458px; animation: rip 9s linear infinite }}
-    @keyframes rip {{ 0% {{ transform: scale(.16); opacity: 0 }} 8% {{ opacity: .9 }} 100% {{ transform: scale(1); opacity: 0 }} }}
-    .head {{ transform-origin: 503px 350px; animation: look 12s ease-in-out infinite }}
-    @keyframes look {{ 0%, 100% {{ transform: rotate(0deg) }} 50% {{ transform: rotate(-3deg) }} }}
-    .breath {{ transform-origin: 500px 458px; animation: br 6s ease-in-out infinite }}
-    @keyframes br {{ 50% {{ transform: scaleY(1.008) }} }}
-    .spot {{ animation: spot 12s linear infinite }}
-    @keyframes spot {{ from {{ transform: translateX(-70px) }} to {{ transform: translateX(70px) }} }}
-    .shoot {{ animation: shoot 12s cubic-bezier(.3,0,.7,1) infinite }}
-    @keyframes shoot {{ 0%, 62% {{ transform: translate(0,0); opacity: 0 }} 64% {{ opacity: 1 }} 72% {{ transform: translate(-260px,120px); opacity: 0 }} 100% {{ opacity: 0 }} }}
-    .orbit {{ transform-origin: 790px 178px; animation: orb 24s linear infinite }}
-    @keyframes orb {{ to {{ transform: rotate(360deg) }} }}
-    .blink {{ animation: blink 1s steps(1) infinite }}
-    @keyframes blink {{ 50% {{ opacity: 0 }} }}
-    .cpu {{ opacity: 0; animation: cpu 12s steps(1) infinite }}
-    @keyframes cpu {{ 0% {{ opacity: 1 }} 25% {{ opacity: 0 }} 100% {{ opacity: 0 }} }}
-    .type {{ animation: type 2.4s steps(23, end) .6s both }}
-    @keyframes type {{ from {{ width: 0 }} to {{ width: 190px }} }}
     """
-    defs = f"""
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0b0c13"/><stop offset=".7" stop-color="#121424"/><stop offset="1" stop-color="#151729"/>
-    </linearGradient>
-    <linearGradient id="tail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{FG}" stop-opacity="0"/><stop offset="1" stop-color="{FG}"/></linearGradient>
-    <clipPath id="frame"><rect width="{W}" height="{H}" rx="10"/></clipPath>
-    <clipPath id="scene"><rect x="0" y="28" width="{W}" height="{H - 56}"/></clipPath>
-    <clipPath id="sat"><circle cx="790" cy="178" r="54"/></clipPath>
-    <clipPath id="jup"><circle cx="250" cy="132" r="40"/></clipPath>
-    <clipPath id="sml"><circle cx="356" cy="92" r="15"/></clipPath>
-    <clipPath id="typer"><rect class="type" x="60" y="378" width="190" height="20"/></clipPath>"""
+    My kitchen render at 3am, brought to life. Every overlay is drawn in the
+    render's own 1920 x 1006 pixel space inside one scaled group, so it sits
+    exactly on the thing it animates.
+    """
+    import base64
+    import io
+    from PIL import Image
 
-    stars = []
-    for _ in range(300):
-        x, y = rnd.uniform(4, W - 4), rnd.uniform(34, 420)
-        r = rnd.choice([.45, .55, .7, .9, 1.2])
-        if rnd.random() < .3:
-            stars.append(f'<circle class="tw" cx="{f1(x)}" cy="{f1(y)}" r="{r}" fill="{FG}" style="animation-delay:-{rnd.uniform(0, 4):.2f}s"/>')
-        else:
-            stars.append(f'<circle cx="{f1(x)}" cy="{f1(y)}" r="{r}" fill="{FG}" opacity="{rnd.uniform(.25, .8):.2f}"/>')
-    for x, y in ((120, 70), (640, 60), (930, 300), (420, 210), (880, 90)):
-        stars.append(f'<g class="tw" style="animation-delay:-{rnd.uniform(0, 4):.1f}s" stroke="{FG}" stroke-width=".8">'
-                     f'<line x1="{x - 4}" x2="{x + 4}" y1="{y}" y2="{y}"/><line x1="{x}" x2="{x}" y1="{y - 4}" y2="{y + 4}"/></g>')
+    W, BAR_H = 1000, 28
+    IW, IH = 1920, 1006
+    s = W / IW
+    SH = round(IH * s)
+    H = SH + 2 * BAR_H
+    src = Image.open(ROOT / "art" / "kitchen.jpg").convert("RGB")
+    buf = io.BytesIO()
+    src.save(buf, "JPEG", quality=80, optimize=True, progressive=True)
+    uri = "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    rnd = random.Random(7)
 
-    # the ringed planet
-    sx, sy, sr = 790, 178, 54
-    bands = []
-    for yy, wdt in ((-38, 1), (-30, 2.4), (-20, 1), (-12, 4), (-2, 1), (6, 2.2), (14, 1), (22, 5), (33, 1.2), (41, 2)):
-        bands.append(f'<line x1="{sx - sr}" x2="{sx + sr}" y1="{sy + yy}" y2="{sy + yy}" stroke="{FG}" stroke-width="{wdt}" opacity=".85"/>')
-    ring_back, ring_front = [], []
-    for rx, ry, wdt, op in ((122, 25, 1.2, .9), (112, 22.5, 3.2, .8), (100, 20, 1, .7), (94, 18.8, .8, .5)):
-        ring_back.append(f'<path d="{ring_arc(sx, sy, rx, ry, True)}" fill="none" stroke="{FG}" stroke-width="{wdt}" opacity="{op}"/>')
-        ring_front.append(f'<path d="{ring_arc(sx, sy, rx, ry, False)}" fill="none" stroke="{FG}" stroke-width="{wdt}" opacity="{op}"/>')
-    saturn = f"""
-    <g transform="rotate(-16 {sx} {sy})">{"".join(ring_back)}</g>
-    <circle cx="{sx}" cy="{sy}" r="{sr}" fill="{BG}"/>
-    <g clip-path="url(#sat)">{"".join(bands)}
-      <g class="spot"><ellipse cx="{sx - 10}" cy="{sy + 14}" rx="9" ry="3.4" fill="{BG}" stroke="{FG}" stroke-width="1"/></g>
-      <circle cx="{sx + 26}" cy="{sy - 22}" r="{sr + 8}" fill="{BG}" opacity=".55"/>
-    </g>
-    <circle cx="{sx}" cy="{sy}" r="{sr}" fill="none" stroke="{FG}" stroke-width="1.4"/>
-    <g transform="rotate(-16 {sx} {sy})">{"".join(ring_front)}</g>
-    <g class="orbit"><circle cx="{sx + 158}" cy="{sy}" r="3.2" fill="{BG}" stroke="{FG}"/></g>"""
-
-    # the banded planet, its moon, and the small ones
-    jx, jy, jr = 250, 132, 40
-    wav = []
-    for i, yy in enumerate(range(-36, 40, 7)):
-        amp = 1.6 if i % 2 else .8
-        pts = " ".join(f"{f1(jx - jr + t)} {f1(jy + yy + amp * math.sin(t / 7 + i))}" for t in range(0, 2 * jr + 1, 4))
-        wav.append(f'<polyline points="{pts}" fill="none" stroke="{FG}" stroke-width="{1.6 if i % 3 == 0 else .8}" opacity=".8"/>')
-    hatch = "".join(f'<line x1="{336 + k * 6}" y1="72" x2="{356 + k * 6}" y2="112" stroke="{FG}" stroke-width=".9"/>' for k in range(-3, 6))
-    planets = f"""
-    <circle cx="{jx}" cy="{jy}" r="{jr}" fill="{BG}"/>
-    <g clip-path="url(#jup)">{"".join(wav)}</g>
-    <circle cx="{jx}" cy="{jy}" r="{jr}" fill="none" stroke="{FG}" stroke-width="1.4"/>
-    <circle cx="306" cy="186" r="12" fill="{BG}" stroke="{FG}" stroke-width="1.2"/>
-    <circle cx="302" cy="183" r="2.2" fill="none" stroke="{FG}" stroke-width=".8"/><circle cx="310" cy="190" r="1.4" fill="none" stroke="{FG}" stroke-width=".8"/>
-    <circle cx="356" cy="92" r="15" fill="{BG}"/>
-    <g clip-path="url(#sml)">{hatch}</g>
-    <circle cx="356" cy="92" r="15" fill="none" stroke="{FG}" stroke-width="1.2"/>
-    <circle cx="186" cy="214" r="6" fill="{BG}" stroke="{FG}" stroke-width="1.1"/>
-    <circle cx="640" cy="120" r="4" fill="{FG}"/>
-    <circle cx="912" cy="250" r="7.5" fill="{BG}" stroke="{FG}" stroke-width="1.1"/>"""
-
-    # the water: hand drawn rings, then rings that keep leaving the figure
-    cx, cy = 500, 458
-    rings = []
-    rr = 84
-    while rr < 640:
-        for j in range(2):
-            rx = rr + rnd.uniform(-2.5, 2.5)
-            dash = " ".join(f"{rnd.randint(30, 160)} {rnd.randint(4, 22)}" for _ in range(4))
-            op = max(.12, .85 - rr / 760) * (1 if j == 0 else .5)
-            rings.append(f'<ellipse cx="{cx}" cy="{f1(cy + rnd.uniform(-1, 1))}" rx="{f1(rx)}" ry="{f1(rx * .2)}" fill="none" stroke="{FG}" '
-                         f'stroke-width="{.9 if j == 0 else .6}" opacity="{op:.2f}" stroke-dasharray="{dash}" stroke-dashoffset="{rnd.randint(0, 300)}"/>')
-        rr += rnd.uniform(11, 19)
-    ripples = "".join(f'<ellipse class="rip" cx="{cx}" cy="{cy}" rx="560" ry="112" fill="none" stroke="{FG}" stroke-width="1.3" '
-                      f'vector-effect="non-scaling-stroke" style="animation-delay:-{k * 1.8:.1f}s"/>' for k in range(5))
-    front = "".join(f'<path d="{ring_arc(cx, cy, rx, rx * .2, False)}" fill="none" stroke="{FG}" stroke-width="1" opacity=".9"/>'
-                    for rx in (88, 100, 113))
-
-    figure = f"""
-    <g class="breath">
-      <path d="M486 362 C468 366 446 374 438 394 C431 412 429 440 428 459 L572 459 C571 440 569 412 563 394 C555 374 534 366 518 362 Z"
-            fill="#06070b" stroke="{FG}" stroke-width="1.5" stroke-linejoin="round"/>
-      <path d="M489 336 L515 336 L519 364 L486 364 Z" fill="#06070b"/>
-      <path d="M489 338 L486 364 M515 338 L519 364" stroke="{FG}" stroke-width="1.5" fill="none"/>
-      <g class="head">
-        <ellipse cx="505" cy="318" rx="27" ry="33" transform="rotate(-22 505 318)" fill="#06070b" stroke="{FG}" stroke-width="1.5"/>
-        <ellipse cx="523" cy="303" rx="3" ry="4.4" transform="rotate(-30 523 303)" fill="{FG}"/>
-      </g>
-      <rect x="430" y="456" width="140" height="8" fill="#151729"/>
+    # the fan in the vent: backlight, four blades turning, slats in front
+    vx0, vy0, vx1, vy1 = 966, 173, 1042, 223
+    fcx, fcy, fr = 1004, 198, 23
+    blade = (f"M{fcx} {fcy} C{fcx + 11} {fcy - 6} {fcx + 17} {fcy - 19} {fcx + 5} {fcy - fr} "
+             f"C{fcx - 7} {fcy - fr + 1} {fcx - 9} {fcy - 11} {fcx} {fcy} Z")
+    blades = "".join(f'<path d="{blade}" transform="rotate({a} {fcx} {fcy})"/>' for a in (0, 90, 180, 270))
+    slats = "".join(f'<rect x="{vx0}" y="{y}" width="{vx1 - vx0}" height="2.2"/>' for y in range(176, 223, 6))
+    vent = f"""
+    <g clip-path="url(#vent)">
+      <rect x="{vx0}" y="{vy0}" width="{vx1 - vx0}" height="{vy1 - vy0}" fill="url(#backlight)"/>
+      <g class="fan" fill="#07090c">{blades}<circle cx="{fcx}" cy="{fcy}" r="4.5"/></g>
+      <g fill="#0b0e12" opacity=".92">{slats}<rect x="{fcx - 1.2}" y="{vy0}" width="2.4" height="{vy1 - vy0}"/></g>
     </g>"""
 
-    cpu = "".join(f'<text class="cpu" x="{W - 250}" y="18" text-anchor="end" fill="{MID}" style="animation-delay:-{(4 - k) * 3}s">cpu {v}%</text>'
-                  for k, v in enumerate((23, 31, 18, 27)))
+    # dust in the fridge light, and cold air rolling out along the floor
+    motes = []
+    for i in range(46):
+        x, y = rnd.uniform(905, 1240), rnd.uniform(400, 860)
+        r = rnd.choice([1.4, 1.8, 2.2, 2.8, 3.4])
+        dur = rnd.choice([9, 12, 18])
+        dx, dy = rnd.uniform(-26, 26), rnd.uniform(-40, 10)
+        motes.append(f'<circle class="mote" cx="{f1(x)}" cy="{f1(y)}" r="{r}" fill="url(#mote)" '
+                     f'style="--dx:{dx:.0f}px;--dy:{dy:.0f}px;animation-duration:{dur}s,{dur / 3:.0f}s;'
+                     f'animation-delay:-{rnd.uniform(0, dur):.1f}s,-{rnd.uniform(0, 3):.1f}s"/>')
+    fog = "".join(f'<ellipse class="fog" cx="1060" cy="{868 + k * 6}" rx="190" ry="26" fill="url(#cold)" '
+                  f'style="animation-delay:-{k * 3.2:.1f}s;--dir:{(-1) ** k}"/>' for k in range(4))
+
+    css = f"""
+    .bar {{ font: 400 10.5px {MONO} }}
+    .push {{ transform-origin: 1045px 560px; animation: push 32s {SINE} infinite alternate }}
+    @keyframes push {{ to {{ transform: scale(1.045) }} }}
+    .fan {{ transform-origin: {fcx}px {fcy}px; animation: spin 1.8s linear infinite }}
+    @keyframes spin {{ to {{ transform: rotate(360deg) }} }}
+    .glow {{ mix-blend-mode: screen; animation: hum 7s linear infinite }}
+    @keyframes hum {{
+      0% {{ opacity: .5 }} 30% {{ opacity: .62 }} 46% {{ opacity: .62 }} 47% {{ opacity: .2 }}
+      48% {{ opacity: .6 }} 49.5% {{ opacity: .3 }} 51% {{ opacity: .62 }} 75% {{ opacity: .5 }} 100% {{ opacity: .5 }}
+    }}
+    .sweep {{ mix-blend-mode: screen; animation: sweep 13s cubic-bezier(.45,0,.55,1) infinite }}
+    @keyframes sweep {{
+      0%, 58% {{ transform: translateX(-260px); opacity: 0 }}
+      61% {{ opacity: 1 }} 72% {{ opacity: 1 }}
+      76% {{ transform: translateX(520px); opacity: 0 }} 100% {{ transform: translateX(520px); opacity: 0 }}
+    }}
+    .spill {{ mix-blend-mode: screen; animation: spill 13s cubic-bezier(.45,0,.55,1) infinite }}
+    @keyframes spill {{ 0%, 58% {{ opacity: 0 }} 66% {{ opacity: .5 }} 76%, 100% {{ opacity: 0 }} }}
+    .buzz {{ animation: buzz 9s steps(1) infinite }}
+    @keyframes buzz {{
+      0% {{ opacity: 0 }} 70% {{ opacity: 0 }} 70.6% {{ opacity: .75 }} 71.2% {{ opacity: .1 }}
+      72% {{ opacity: .6 }} 72.4% {{ opacity: 0 }} 100% {{ opacity: 0 }}
+    }}
+    .mote {{ animation-name: drift, twinkle; animation-timing-function: {SINE}; animation-iteration-count: infinite;
+             animation-direction: alternate }}
+    @keyframes drift {{ to {{ transform: translate(var(--dx), var(--dy)) }} }}
+    @keyframes twinkle {{ from {{ opacity: .15 }} to {{ opacity: .85 }} }}
+    .fog {{ mix-blend-mode: screen; transform-box: fill-box; transform-origin: center;
+            animation: fog 12.8s {SINE} infinite }}
+    @keyframes fog {{
+      0% {{ transform: translateX(0) scale(.6); opacity: 0 }}
+      30% {{ opacity: .8 }}
+      100% {{ transform: translateX(calc(var(--dir) * 230px)) scale(1.7); opacity: 0 }}
+    }}
+    .vig {{ animation: vig 8s {SINE} infinite alternate }}
+    @keyframes vig {{ from {{ opacity: .75 }} to {{ opacity: 1 }} }}
+    .blink {{ animation: blink 1s steps(1) infinite }}
+    @keyframes blink {{ 50% {{ opacity: 0 }} }}
+    .rec {{ animation: blink 2s steps(1) infinite }}
+    .cpu {{ opacity: 0; animation: cpu 12s steps(1) infinite }}
+    @keyframes cpu {{ 0% {{ opacity: 1 }} 25% {{ opacity: 0 }} 100% {{ opacity: 0 }} }}
+    .title {{ animation: rise 1.6s cubic-bezier(.2,.8,.2,1) .4s both }}
+    @keyframes rise {{ from {{ opacity: 0; transform: translateY(8px) }} to {{ opacity: 1; transform: none }} }}
+    """
+    defs = f"""
+    <clipPath id="frame"><rect width="{W}" height="{H}" rx="10"/></clipPath>
+    <clipPath id="scene"><rect y="{BAR_H}" width="{W}" height="{SH}"/></clipPath>
+    <clipPath id="vent"><rect x="{vx0}" y="{vy0}" width="{vx1 - vx0}" height="{vy1 - vy0}"/></clipPath>
+    <clipPath id="curtain"><rect x="872" y="258" width="286" height="146"/></clipPath>
+    <radialGradient id="backlight"><stop offset="0" stop-color="#eef3f6"/><stop offset="1" stop-color="#b4c0c8"/></radialGradient>
+    <radialGradient id="fridge" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#cfe0ff" stop-opacity=".5"/><stop offset=".45" stop-color="#9fb8e0" stop-opacity=".16"/><stop offset="1" stop-color="#9fb8e0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff6e0" stop-opacity="0"/><stop offset=".5" stop-color="#fff6e0" stop-opacity=".55"/><stop offset="1" stop-color="#fff6e0" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="spillg"><stop offset="0" stop-color="#fff2d6" stop-opacity=".22"/><stop offset="1" stop-color="#fff2d6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="mote"><stop offset="0" stop-color="#eef4ff"/><stop offset="1" stop-color="#eef4ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cold"><stop offset="0" stop-color="#dfeaff" stop-opacity=".16"/><stop offset="1" stop-color="#dfeaff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="vg" cx=".5" cy=".52" r=".72">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".6"/>
+    </radialGradient>"""
+
+    scene = f"""
+    <g transform="translate(0 {BAR_H}) scale({s:.6f})">
+      <g class="push">
+        <image href="{uri}" width="{IW}" height="{IH}"/>
+        {vent}
+        <ellipse class="glow" cx="1050" cy="630" rx="380" ry="440" fill="url(#fridge)"/>
+        <g clip-path="url(#curtain)"><g class="sweep"><rect x="760" y="250" width="200" height="160" fill="url(#beam)"/></g></g>
+        <ellipse class="spill" cx="1010" cy="240" rx="420" ry="120" fill="url(#spillg)"/>
+        <g class="buzz"><path d="M330 140 L510 140 L515 300 L330 300 Z" fill="#05070a" opacity=".85"/></g>
+        {fog}
+        {"".join(motes)}
+      </g>
+      <rect class="vig" width="{IW}" height="{IH}" fill="url(#vg)"/>
+    </g>"""
+
     top = f"""
-    <rect width="{W}" height="28" fill="{BAR}"/><line x1="0" x2="{W}" y1="28" y2="28" stroke="{LINE}"/>
+    <rect width="{W}" height="{BAR_H}" fill="{BAR}"/><line x1="0" x2="{W}" y1="{BAR_H}" y2="{BAR_H}" stroke="{LINE}"/>
     <g class="bar">
       <rect x="8" y="6" width="22" height="16" rx="3" fill="{FG}"/><text x="19" y="18" text-anchor="middle" fill="{BAR}" font-weight="700">I</text>
       <text x="44" y="18" fill="{MID}">II</text><text x="64" y="18" fill="{MID}">III</text><text x="90" y="18" fill="{MID}">IV</text>
       <text x="124" y="18" fill="{DIM}">15 GB</text>
-      <text x="{W / 2}" y="18" text-anchor="middle" fill="{MID}">nabrahma@void : ~/readme</text>
-      {cpu}
-      <text x="{W - 186}" y="18" text-anchor="end" fill="{MID}">49°C</text>
+      <text x="{W / 2}" y="18" text-anchor="middle" fill="{MID}">nabrahma@void : ~/renders/3am</text>
+      {"".join(f'<text class="cpu" x="{W - 250}" y="18" text-anchor="end" fill="{MID}" style="animation-delay:-{(4 - k) * 3}s">gpu {v}%</text>' for k, v in enumerate((97, 99, 94, 98)))}
+      <text x="{W - 186}" y="18" text-anchor="end" fill="{MID}">71°C</text>
       <text x="{W - 110}" y="18" text-anchor="end" fill="{MID}">▮▮▮▯ 100%</text>
-      <text x="{W - 14}" y="18" text-anchor="end" fill="{FG}">06<tspan class="blink">:</tspan>58</text>
+      <text x="{W - 14}" y="18" text-anchor="end" fill="{FG}">03<tspan class="blink">:</tspan>00</text>
     </g>"""
     bottom = f"""
-    <rect y="{H - 28}" width="{W}" height="28" fill="{BAR}"/><line x1="0" x2="{W}" y1="{H - 28}" y2="{H - 28}" stroke="{LINE}"/>
+    <rect y="{H - BAR_H}" width="{W}" height="{BAR_H}" fill="{BAR}"/><line x1="0" x2="{W}" y1="{H - BAR_H}" y2="{H - BAR_H}" stroke="{LINE}"/>
     <g class="bar">
       <rect x="8" y="{H - 22}" width="78" height="16" rx="3" fill="{FG}"/><text x="47" y="{H - 10}" text-anchor="middle" fill="{BAR}" font-weight="700">nabrahma</text>
       <text x="100" y="{H - 10}" fill="{MID}">tools · technical art · systems</text>
-      <text x="{W / 2}" y="{H - 10}" text-anchor="middle" fill="{DIM}">♪ the quiet before a build</text>
-      <text x="{W - 14}" y="{H - 10}" text-anchor="end" fill="{MID}">github.com/nabrahma</text>
+      <text x="{W / 2}" y="{H - 10}" text-anchor="middle" fill="{DIM}">♪ the fridge hum, 3am</text>
+      <text x="{W - 14}" y="{H - 10}" text-anchor="end" fill="{MID}">render · my own scene</text>
     </g>"""
-    widget = f"""
-    <g class="m">
-      <text x="60" y="324" fill="{FG}" font-size="40" font-weight="300" letter-spacing="1">nabrahma</text>
-      <text x="62" y="350" fill="{MID}" font-size="12" letter-spacing="2.4">TOOLS · TECH ART · SYSTEMS</text>
-      <g clip-path="url(#typer)"><text x="62" y="392" fill="{DIM}" font-size="12">~ $ make things quietly</text></g>
-      <rect class="blink" x="250" y="381" width="7" height="13" fill="{FG}" opacity=".8"/>
+    title = f"""
+    <g class="title m">
+      <text x="30" y="{BAR_H + SH - 44}" fill="{FG}" font-size="28" font-weight="300" letter-spacing="1">nabrahma</text>
+      <text x="32" y="{BAR_H + SH - 24}" fill="{MID}" font-size="10.5" letter-spacing="2.2">TOOLS · TECH ART · SYSTEMS</text>
+    </g>
+    <g class="m" font-size="10" letter-spacing="1.5">
+      <circle class="rec" cx="{W - 96}" cy="{BAR_H + 22}" r="3.2" fill="#d7dbe8"/>
+      <text x="{W - 86}" y="{BAR_H + 25.5}" fill="{MID}">03:00 AM</text>
     </g>"""
-
     body = f"""
   <g clip-path="url(#frame)">
-  <rect width="{W}" height="{H}" fill="url(#sky)"/>
-  <g clip-path="url(#scene)">
-    {"".join(stars)}
-    <g class="shoot"><line x1="880" y1="70" x2="960" y2="33" stroke="url(#tail)" stroke-width="1.4" transform="rotate(180 920 51.5)"/></g>
-    {planets}
-    {saturn}
-    {"".join(rings)}
-    {ripples}
-    {figure}
-    {front}
-    {widget}
-  </g>
-  {top}
-  {bottom}
+    <rect width="{W}" height="{H}" fill="#06070a"/>
+    <g clip-path="url(#scene)">{scene}</g>
+    {title}
+    {top}
+    {bottom}
   </g>
   <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="10" fill="none" stroke="{LINE}"/>"""
-    return svg(W, H, "nabrahma. A lone figure in still water, looking up at the planets.", body, css, defs)
+    return svg(W, H, "nabrahma. A kitchen at 3am that I built and rendered in 3D: an open fridge, a fan turning in the vent, headlights passing over the curtain.", body, css, defs)
 
 
 # ---------------------------------------------------------------- smooth cards
