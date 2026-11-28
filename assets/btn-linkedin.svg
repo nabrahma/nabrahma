@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="46" viewBox="0 0 132 46" role="img" aria-label="LinkedIn">
+  <title>LinkedIn</title>
+  <style>
+    .lb { font: 600 13.5px -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; fill: #f4f4f5; letter-spacing: .1px }
+    
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important }
+    }
+
+  </style>
+  <defs>
+    <linearGradient id="ring" gradientUnits="objectBoundingBox" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60a5fa"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".08"/><stop offset="1" stop-color="#22d3ee"/>
+      <animateTransform attributeName="gradientTransform" type="rotate" values="0 .5 .5;360 .5 .5" dur="5s" repeatCount="indefinite"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".2" cy=".5" r=".9"><stop offset="0" stop-color="#60a5fa" stop-opacity=".28"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="1" y="1" width="130" height="44" rx="22.0" fill="#0b0c10"/>
+  <rect x="1" y="1" width="130" height="44" rx="22.0" fill="url(#glow)"/>
+  <rect x="1" y="1" width="130" height="44" rx="22.0" fill="none" stroke="url(#ring)" stroke-width="1.4"/>
+  <g transform="translate(20 14)" fill="none" stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="1.8" width="14.4" height="14.4" rx="3"/><path d="M5.6 8v4.8M5.6 5.4v.1M8.6 12.8V8M8.6 10.2c0-1.4 3.8-2.2 3.8.6v2"/></g>
+  <text class="lb" x="46" y="28">LinkedIn</text>
+</svg>
