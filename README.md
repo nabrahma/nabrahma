@@ -2,10 +2,10 @@
 
 <img src="assets/hero.svg" width="100%" alt="nabrahma. Tools, technical art and systems." />
 
-<a href="https://nabaskarbrahma.vercel.app/"><img src="assets/btn-portfolio.svg" height="46" alt="Portfolio" /></a>
-<a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="46" alt="LinkedIn" /></a>
-<a href="https://nabaskarbrahma.itch.io/"><img src="assets/btn-itch.svg" height="46" alt="itch.io" /></a>
-<a href="mailto:nabaskarforcode99@gmail.com"><img src="assets/btn-email.svg" height="46" alt="Email" /></a>
+<a href="https://portfolio-nabaskarbrahma.vercel.app/"><img src="assets/btn-portfolio.svg" height="34" alt="Portfolio" /></a>
+<a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="34" alt="LinkedIn" /></a>
+<a href="https://nabaskarbrahma.itch.io/"><img src="assets/btn-itch.svg" height="34" alt="itch.io" /></a>
+<a href="mailto:nabaskarforcode99@gmail.com"><img src="assets/btn-email.svg" height="34" alt="Email" /></a>
 
 </div>
 
