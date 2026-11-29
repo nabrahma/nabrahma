@@ -303,389 +303,516 @@ def hero():
     return svg(W, H, "nabrahma. A kitchen at 3am that I built and rendered in 3D: an open fridge humming, a fan turning in the vent, dust in the light.", body, css, defs)
 
 
-# ---------------------------------------------------------------- smooth cards
-# Every card below moves by continuous CSS transforms and opacity, which the
-# browser interpolates at the display's own frame rate. Nothing swaps frames.
-
 SINE = "cubic-bezier(.37,0,.63,1)"  # close to half a sine wave
 
 
-def osc_delay(psi, T):
+# ---------------------------------------------------------------- dithered posters
+# Each project card is a dot-matrix print: a navy ground, two or three inks,
+# ordered (Bayer) dithering, every pixel a square dot with a gap around it.
+# The art is computed here into a few PNG layers, and only those layers
+# move, by transforms and opacity. A few images moving is cheap to draw,
+# so the browser keeps it smooth.
+
+CELL = 3      # css px per dot cell
+SUPER = 2     # image px per css px, for sharp dots on high-density screens
+
+
+def _bayer(n):
+    if n == 1:
+        return np.zeros((1, 1))
+    b = _bayer(n // 2)
+    return np.block([[4 * b, 4 * b + 2], [4 * b + 3, 4 * b + 1]])
+
+
+BAYER = (_bayer(8) + .5) / 64
+
+
+def dither(L, levels):
+    """Brightness in [0,1] to integer ink levels 0..levels-1, ordered dither."""
+    h, w = L.shape
+    t = np.tile(BAYER, (h // 8 + 1, w // 8 + 1))[:h, :w]
+    return np.clip(np.floor(np.clip(L, 0, 1) * (levels - 1) + t), 0, levels - 1).astype(int)
+
+
+def dots(lv, inks, solid=None, solid_ink=None):
     """
-    Delay that makes an alternate animation from -M to +M, period T, sine
-    eased, read M*cos(2*pi*t/T + psi). Always negative, so it starts in phase.
+    Ink levels to an RGBA image of square dots. inks maps level to RGB; level
+    0 is left clear. solid, a bool grid, is filled flat (to hide what is behind).
     """
-    f = ((math.pi - psi) / (2 * math.pi)) % 1
-    return f * T - T
+    from PIL import Image
+    c = CELL * SUPER
+    d = c - SUPER  # leave a one css px gap
+    o = (c - d) // 2
+    h, w = lv.shape
+    up = np.kron(lv, np.ones((c, c), int))
+    pat = np.zeros((c, c), bool)
+    pat[o:o + d, o:o + d] = True
+    pat = np.tile(pat, (h, w))
+    img = np.zeros((h * c, w * c, 4), np.uint8)
+    if solid is not None:
+        img[np.kron(solid, np.ones((c, c), bool))] = (*solid_ink, 255)
+    for k, col in inks.items():
+        img[(up == k) & pat] = (*col, 255)
+    return Image.fromarray(img, "RGBA")
 
 
-def grid_rows(g, b, x0, y0, cw, lh, row0=0):
-    """A static glyph grid as text rows, one text per tone per row."""
-    out = []
-    tn = tones(b)
-    for r in range(g.shape[0]):
-        y = y0 + (row0 + r + 1) * lh - lh * .24
-        for lv in range(4):
-            s = "".join(c if (tn[r, i] == lv and c != " ") else " " for i, c in enumerate(g[r]))
-            out.append(run(s, x0, y, cw, TONES[lv]))
-    return "".join(out)
+def png(img):
+    import base64
+    import io
+    from PIL import Image
+    q = img.quantize(colors=16, method=Image.Quantize.FASTOCTREE)
+    buf = io.BytesIO()
+    q.save(buf, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def gray(name):
-    # a no-op filter draws text on its own transparent layer, which keeps
-    # browsers from colouring glyph edges with subpixel antialiasing
-    return f'<filter id="{name}"><feOffset dx="0" dy="0"/></filter>'
+def layer(img, x=0, y=0, cls="", ident=""):
+    w, h = img.size[0] / SUPER, img.size[1] / SUPER
+    i = f' id="{ident}"' if ident else ""
+    c = f' class="{cls}"' if cls else ""
+    return f'<image{i}{c} href="{png(img)}" x="{f1(x)}" y="{f1(y)}" width="{f1(w)}" height="{f1(h)}"/>'
 
 
-def grid_metrics(w, h, cols):
-    x0, y0, cwid, chgt = 14, 34, w - 28, h - 64
-    cw = cwid / cols
-    lh = cw * ASPECT
-    rows = int(chgt / lh)
-    y0 += (chgt - rows * lh) / 2
-    return x0, y0, cw, lh, rows, round(cw / .6, 2)
+def hex_(rgb):
+    return "#%02x%02x%02x" % rgb
 
 
-def card_torus():
-    """
-    A torus of glyphs tumbling in 3D. A point turning about a fixed axis
-    traces a circle, and a circle seen from any angle is an ellipse: its
-    screen x, screen y and shading are each a constant plus one sine wave.
-    So every glyph is three nested sine animations, solved here per point.
-    """
+def lum_of(path, size, gamma=1.0, lo=0.0, hi=1.0):
+    from PIL import Image
+    im = Image.open(path).convert("L").resize(size, Image.LANCZOS)
+    a = np.asarray(im, float) / 255
+    return np.clip((a - lo) / (hi - lo), 0, 1) ** gamma
+
+
+def poster(w, h, ground, body, css, defs, label, name, tag, meta, ink):
+    """The frame every poster shares: a rounded print with a small colophon."""
+    hud = f"""
+  <g class="m">
+    <rect x="16" y="{h - 46}" width="30" height="30" fill="{ground}" stroke="{ink}" stroke-width="1.6"/>
+    <text x="31" y="{h - 26.5}" text-anchor="middle" font-size="12" font-weight="700" fill="{ink}">{esc(name[:2].lower())}</text>
+    <rect x="52" y="{h - 46}" width="{max(len(name) * 7.6, len(tag) * 6.2) + 14}" height="30" fill="{ground}" opacity=".82"/>
+    <text x="58" y="{h - 34}" font-size="11" font-weight="700" fill="{ink}" letter-spacing="1.2">{esc(name.upper())}</text>
+    <text x="58" y="{h - 21}" font-size="9.5" fill="{ink}" opacity=".7">{esc(tag)}</text>
+    <text x="{w - 16}" y="22" text-anchor="end" font-size="9.5" fill="{ink}" opacity=".75" letter-spacing="1.2">{esc(meta)}</text>
+  </g>"""
+    frame = f"""
+  <defs><clipPath id="print"><rect width="{w}" height="{h}" rx="10"/></clipPath>{defs}</defs>
+  <g clip-path="url(#print)">
+    <rect width="{w}" height="{h}" fill="{ground}"/>
+    {body}
+    {hud}
+  </g>
+  <rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="10" fill="none" stroke="#ffffff" stroke-opacity=".08"/>"""
+    return svg(w, h, label, frame, css)
+
+
+GLITCH = """
+    .gl1, .gl2 { opacity: 0; animation: glitch 6s steps(1) infinite }
+    .gl2 { animation-delay: -2.7s }
+    @keyframes glitch {
+      0%, 86% { opacity: 0; transform: translateX(0) }
+      87% { opacity: 1; transform: translateX(9px) }
+      88.5% { transform: translateX(-6px) }
+      90% { transform: translateX(4px) }
+      91% { opacity: 0 }
+      100% { opacity: 0 }
+    }"""
+
+
+def card_ps2cc():
     W, H = 590, 300
-    T = 9.0
-    cx, cy = W / 2, 34 + (H - 64) / 2
-    k, R, r = 36, 2.0, .95
-    al = .42  # camera elevation
-    L = np.array([-.5, .62, .6])
-    L /= np.linalg.norm(L)
-    ca, sa = math.cos(al), math.sin(al)
-
-    def view(p, n, th):
-        c, s = math.cos(th), math.sin(th)
-        # spin about the screen's vertical axis, then tilt toward the camera
-        x, y, z = p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c
-        nx, ny, nz = n[0] * c + n[2] * s, n[1], -n[0] * s + n[2] * c
-        y, z = y * ca - z * sa, y * sa + z * ca
-        ny, nz = ny * ca - nz * sa, ny * sa + nz * ca
-        light = nx * L[0] + ny * L[1] + nz * L[2]
-        return cx + k * x, cy - k * y, .62 * light + .58 * nz
-
-    def wave(f0, f90, f180):
-        C = (f0 + f180) / 2
-        P, Q = (f0 - f180) / 2, f90 - C
-        return C, math.hypot(P, Q), math.atan2(-Q, P)
-
-    nu, nv = 38, 15
-    out = []
-    for j in range(nv):
-        v = 2 * math.pi * j / nv
-        cv, sv = math.cos(v), math.sin(v)
-        ch = "@%#*+=:."[min(7, int((1 - cv) / 2 * 8))]
-        for i in range(nu):
-            u = 2 * math.pi * (i + .5 * (j % 2)) / nu
-            # the ring stands on its edge: its own axis is the x axis
-            rho = R + r * cv
-            p = (r * sv, rho * math.cos(u), rho * math.sin(u))
-            n = (sv, cv * math.cos(u), cv * math.sin(u))
-            a, b, c = view(p, n, 0), view(p, n, math.pi / 2), view(p, n, math.pi)
-            X0, MX, PX = wave(a[0], b[0], c[0])
-            Y0, MY, PY = wave(a[1], b[1], c[1])
-            B0, MB, PB = wave(a[2], b[2], c[2])
-            o0, o1 = .34 + .62 * B0, .62 * MB
-            out.append(
-                f'<g transform="translate({f1(X0)} {f1(Y0)})">'
-                f'<g class="tx" style="--m:{MX:.1f};animation-delay:{osc_delay(PX, T):.3f}s">'
-                f'<g class="ty" style="--m:{MY:.1f};animation-delay:{osc_delay(PY, T):.3f}s">'
-                f'<text class="to" style="--a:{o0:.3f};--b:{o1:.3f};animation-delay:{osc_delay(PB, T):.3f}s">{ch}</text>'
-                f'</g></g></g>')
-    half = T / 2
+    cols, rows = W // CELL, H // CELL
+    NAVY, TEAL, PINK, CRIM = (6, 10, 28), (111, 163, 150), (236, 172, 232), (196, 22, 74)
+    # the ground: crimson rosettes, larger than the print so it can drift
+    bw, bh = int(cols * 1.25), int(rows * 1.3)
+    yy, xx = np.mgrid[0:bh, 0:bw].astype(float)
+    sp = 30
+    cx, cy = (xx + sp / 2) % sp - sp / 2, (yy + sp / 2) % sp - sp / 2
+    r, a = np.hypot(cx, cy), np.arctan2(cy, cx)
+    rng = np.random.default_rng(5)
+    ros = (.5 + .5 * np.cos(r * .62)) * (.55 + .45 * np.cos(6 * a + r * .3))
+    L = .02 + .78 * ros ** 1.4 * (.55 + .45 * np.sin(xx * .05 + yy * .04)) + rng.normal(0, .05, ros.shape)
+    bg = dots(dither(L * .9, 2), {1: CRIM})
+    # the subject: one of my own PS2CC characters, lit by a flashlight
+    sw = 118
+    lum = lum_of(ROOT / "art" / "ps2cc_flashlight.jpg", (sw, rows), gamma=1.45, lo=.04, hi=1.0)
+    raw = lum_of(ROOT / "art" / "ps2cc_flashlight.jpg", (sw, rows))
+    from scipy import ndimage
+    mask = ndimage.binary_fill_holes(ndimage.binary_closing(raw > .06, iterations=3))
+    mask = ndimage.binary_dilation(mask, iterations=1)
+    subj = dots(dither(lum, 3), {1: TEAL, 2: PINK}, solid=mask, solid_ink=NAVY)
+    sx = W - sw * CELL
     css = f"""
-    .tx {{ animation: tx {half}s {SINE} infinite alternate }}
-    @keyframes tx {{ from {{ transform: translateX(calc(var(--m) * -1px)) }} to {{ transform: translateX(calc(var(--m) * 1px)) }} }}
-    .ty {{ animation: ty {half}s {SINE} infinite alternate }}
-    @keyframes ty {{ from {{ transform: translateY(calc(var(--m) * -1px)) }} to {{ transform: translateY(calc(var(--m) * 1px)) }} }}
-    .to {{ font: 700 11px {MONO}; fill: {FG}; text-anchor: middle; dominant-baseline: central;
-           animation: to {half}s {SINE} infinite alternate }}
-    @keyframes to {{ from {{ opacity: calc(var(--a) - var(--b)) }} to {{ opacity: calc(var(--a) + var(--b)) }} }}
+    .bg {{ animation: bg 46s {SINE} infinite alternate }}
+    @keyframes bg {{ to {{ transform: translate(-{f1((bw - cols) * CELL)}px, -{f1((bh - rows) * CELL)}px) }} }}
+    .fl {{ animation: fl 6s {SINE} infinite alternate }}
+    @keyframes fl {{ to {{ transform: translateY(-4px) }} }}
+    .scan {{ animation: scan 5s linear infinite }}
+    @keyframes scan {{ from {{ transform: translateY(-10px) }} to {{ transform: translateY({H + 10}px) }} }}
+    {GLITCH}
     """
-    body = f'<g filter="url(#gt)">{"".join(out)}</g>'
-    return window(W, H, "~/ps2cc : render.c", "characters from another era.", "3D", "PS2CC", body, css, gray("gt"))
-
-
-def card_ranges():
-    """Mountain ranges in parallax, fog between them, a moon over all of it."""
-    W, H = 590, 300
-    cols = 120
-    x0, y0, cw, lh, rows, fs = grid_metrics(W, H, cols)
-    X = np.arange(2 * cols)
-    rnd = np.random.default_rng(21)
-
-    def ridge(seed, base, amp):
-        rr = np.random.default_rng(seed)
-        h = np.zeros(2 * cols)
-        for kk, a in ((1, 1.0), (2, .5), (3, .3), (5, .16), (9, .08)):
-            h += a * np.abs(np.sin(math.pi * kk * X / cols + rr.uniform(0, math.pi)))
-        h = (h - h.min()) / (h.max() - h.min())
-        return base - amp * h
-
-    css = f".gl {{ font: 400 {fs}px {MONO} }} "
-    parts = []
-    # sky: stars, some twinkling, and the moon
-    stars = []
-    for _ in range(60):
-        sx, sy = rnd.uniform(x0, W - 14), rnd.uniform(y0, y0 + rows * lh * .45)
-        tw = rnd.random() < .45
-        stars.append(f'<text{" class=" + chr(34) + "tw" + chr(34) if tw else ""} x="{f1(sx)}" y="{f1(sy)}" fill="{TONES[2] if tw else TONES[1]}" '
-                     f'style="animation-delay:-{rnd.uniform(0, 3):.2f}s">{"+" if rnd.random() < .2 else "."}</text>')
-    mx, my, mr = int(cols * .8), rows * .17, 2.6
-    gm = np.full((rows, cols), " ")
-    bm = np.zeros((rows, cols))
-    for yy in range(rows):
-        for xx in range(cols):
-            d = math.hypot((xx - mx) / ASPECT, yy - my)
-            if d < mr:
-                gm[yy, xx] = "@" if d < mr - .9 else "%"
-                bm[yy, xx] = 1
-            elif d < mr + 1.3:
-                gm[yy, xx] = "."
-                bm[yy, xx] = .3
-    parts.append(f'<g class="gl">{"".join(stars)}{grid_rows(gm, bm, x0, y0, cw, lh)}</g>')
-    layers = (  # seed, base row, amplitude, seconds per period, fill, fill tone, ridge tone
-        (3, rows * .64, rows * .4, 70, ".", .2, .78),
-        (8, rows * .82, rows * .34, 34, ":", .3, .92),
-        (5, rows * 1.02, rows * .3, 16, "%", .06, .6),
-    )
-    span = cols * cw
-    for li, (seed, base, amp, dur, fill, ftone, rtone) in enumerate(layers):
-        rg = ridge(seed, base, amp)
-        top = max(0, int(rg.min()))
-        g = np.full((rows - top, 2 * cols), " ")
-        b = np.zeros((rows - top, 2 * cols))
-        for xx in range(2 * cols):
-            ry = rg[xx]
-            yr = int(round(ry))
-            dl = rg[(xx + 1) % (2 * cols)] - rg[xx - 1]
-            for yy in range(max(top, yr), rows):
-                d = yy - ry
-                if yy == yr:
-                    c = "/" if dl < -.45 else ("\\" if dl > .45 else ("^" if li == 0 and d < 0 else "_"))
-                    lv = rtone
-                elif li == 0 and d < 2.2:
-                    c, lv = ":", .62  # snow on the far range
-                else:
-                    if rnd.random() > (.55 if li < 2 else .8):
-                        continue
-                    c, lv = fill, ftone * max(.4, 1 - d / 14) if li < 2 else ftone
-                g[yy - top, xx] = c
-                b[yy - top, xx] = lv
-        # a solid shape under the glyphs, so a near range hides the far one
-        pts = " ".join(f"{f1(x0 + xx * cw)} {f1(y0 + (rg[xx] + .35) * lh)}" for xx in range(2 * cols))
-        shape = f'<path d="M{f1(x0)} {f1(y0 + rows * lh + 4)} L{pts} L{f1(x0 + (2 * cols - 1) * cw)} {f1(y0 + rows * lh + 4)} Z" fill="{PANEL}"/>'
-        css += f".p{li} {{ animation: p{li} {dur}s linear infinite }} @keyframes p{li} {{ to {{ transform: translateX(-{f1(span)}px) }} }} "
-        parts.append(f'<g class="p{li} gl">{shape}{grid_rows(g, b, x0, y0, cw, lh, row0=top)}</g>')
-        if li < 2:  # a band of fog in front of this range
-            fy = y0 + (base - amp * .15) * lh
-            fog = "".join("~" if rnd.random() < .5 else " " for _ in range(2 * cols)).replace("~ ~", "~~~")
-            css += f".f{li} {{ animation: f{li} {dur * .6:.0f}s linear infinite }} @keyframes f{li} {{ to {{ transform: translateX(-{f1(span)}px) }} }} "
-            parts.append(f'<g class="f{li} gl" opacity=".55">{run(fog, x0, fy, cw, TONES[1])}</g>')
-    css += f"""
-    .tw {{ animation: tw 3s {SINE} infinite alternate }} @keyframes tw {{ from {{ opacity: .15 }} to {{ opacity: 1 }} }}
-    """
-    body = f'<g filter="url(#gr)">{"".join(parts)}</g>'
-    return window(W, H, "~/realdust : night", "time, settled.", "VIEW", "RealDust", body, css, gray("gr"))
-
-
-def card_contours():
-    """Two contour maps drifting against each other."""
-    W, H = 400, 300
-    cols = 80
-    x0, y0, cw, lh, rows, fs = grid_metrics(W, H, cols)
-    span = cols * cw
-
-    def field(seed, xs, ys):
-        # products of waves close into islands, the way a real map does
-        rr = np.random.default_rng(seed)
-        p = rr.uniform(0, 6, 6)
-        return (np.sin(2 * math.pi * xs + p[0]) * np.cos(ys * 1.05 + p[1])
-                + .55 * np.sin(2 * math.pi * 2 * xs + p[2]) * np.cos(ys * .7 + p[3])
-                + .3 * np.cos(2 * math.pi * 3 * xs + ys * .5 + p[4]))
-
-    def contour(seed, scale, major_tone, minor_tone):
-        xs = np.arange(2 * cols)[None, :] / cols
-        ys = np.arange(rows)[:, None] * ASPECT / cols * 2 * math.pi
-        v = field(seed, xs, ys) * scale
-        gy, gx = np.gradient(v)
-        mag = np.hypot(gx, gy) + 1e-6
-        on = np.abs(v - np.round(v)) / mag < .48
-        major = np.round(v).astype(int) % 3 == 0
-        ang = (np.degrees(np.arctan2(-gy * ASPECT, gx)) + 180) % 180
-        glyph = np.where(ang < 22.5, "|", np.where(ang < 67.5, "\\", np.where(ang < 112.5, "-", np.where(ang < 157.5, "/", "|"))))
-        g = np.where(on, glyph, " ")
-        b = np.where(on, np.where(major, major_tone, minor_tone), 0.0)
-        return g, b
-
-    ga, ba = contour(4, 3.2, .95, .5)
-    gb, bb = contour(9, 2.2, .3, .3)
-    css = f""".gl {{ font: 400 {fs}px {MONO} }}
-    .ca {{ animation: ca 40s linear infinite }} @keyframes ca {{ to {{ transform: translateX(-{f1(span)}px) }} }}
-    .cb {{ animation: cb 64s linear infinite }} @keyframes cb {{ from {{ transform: translateX(-{f1(span)}px) }} to {{ transform: translateX(0) }} }}
-    """
-    body = (f'<g filter="url(#gc)" class="gl"><g class="cb">{grid_rows(gb, bb, x0, y0, cw, lh)}</g>'
-            f'<g class="ca">{grid_rows(ga, ba, x0, y0, cw, lh)}</g></g>')
-    return window(W, H, "~/realworn : erode", "wear, painted on.", "PAINT", "RealWorn", body, css, gray("gc"))
-
-
-def card_grass():
-    """Columns of glyph grass, each one leaning as a gust runs through."""
-    W, H = 590, 300
-    cols = 118
-    x0, y0, cw, lh, rows, fs = grid_metrics(W, H, cols)
-    rnd = np.random.default_rng(9)
-    horizon = int(rows * .46)
-    sky = []
-    for _ in range(46):
-        sx, sy = rnd.uniform(x0, W - 14), rnd.uniform(y0, y0 + horizon * lh * .9)
-        tw = rnd.random() < .4
-        sky.append(f'<text{" class=" + chr(34) + "tw" + chr(34) if tw else ""} x="{f1(sx)}" y="{f1(sy)}" fill="{TONES[2] if tw else TONES[1]}" '
-                   f'style="animation-delay:-{rnd.uniform(0, 3):.2f}s">.</text>')
-    mx, my, mr = int(cols * .8), horizon * .42, 3.2
-    gm = np.full((horizon, cols), " ")
-    bm = np.zeros((horizon, cols))
-    for yy in range(horizon):
-        for xx in range(cols):
-            d = math.hypot((xx - mx) / ASPECT, yy - my)
-            if d < mr:
-                nz = math.sqrt(max(0, mr * mr - d * d)) / mr
-                l = min(1, .35 + .65 * (nz * .7 + .3 * (mx - xx) / (mr * ASPECT)))
-                gm[yy, xx] = "@" if l > .8 else ("%" if l > .6 else "#")
-                bm[yy, xx] = l
-            elif d < mr + 1.2:
-                gm[yy, xx] = "."
-                bm[yy, xx] = .3
-    gusts = []
-    for j in range(5):
-        gy = y0 + (1.5 + j * (horizon - 3) / 5) * lh
-        streak = "~--~-  ~-~" if j % 2 else "~-~--~"
-        gusts.append(f'<g class="gu" style="animation-delay:-{j * 1.3 + rnd.uniform(0, 1):.2f}s">{run(streak, W, gy, cw, TONES[1])}</g>')
-    T = 1.6
-    blades = []
-    for layer, (amp, tone_tip, tone_mid, tone_base, hscale, off) in enumerate(((5, 1, .5, .25, .55, .5), (11, 3, 2, 0, 1.0, 0))):
-        heights = (rows - horizon - 1) * hscale * (.55 + .45 * rnd.random(cols))
-        for xx in range(cols):
-            x = x0 + (xx + off) * cw
-            h = int(round(heights[xx]))
-            ts = []
-            for q in range(h):
-                yy = rows - h + q
-                d = q / max(h, 1)
-                c = "|" if d < .2 else ("!" if d < .5 and (xx + q) % 3 == 0 else ("|" if d < .55 else (";" if (xx + q) % 4 else ":")))
-                lv = tone_tip if d < .2 else (tone_mid if d < .55 else tone_base)
-                lv = int(lv) if layer else [0, 1, 1, 0][min(3, int(lv * 3))]
-                ts.append(f'<tspan x="{f1(x)}" y="{f1(y0 + (yy + 1) * lh - lh * .24)}" fill="{TONES[lv]}">{c}</tspan>')
-            lag = xx / cols * 1.2
-            blades.append(f'<text class="bl" style="--a:{amp * rnd.uniform(.7, 1.15):.1f};animation-delay:{lag - 2 * T:.2f}s">{"".join(ts)}</text>')
-    ground = run("_" * cols, x0, y0 + (horizon + 1) * lh - lh * .24, cw, TONES[0])
-    css = f""".gl {{ font: 400 {fs}px {MONO} }}
-    .bl {{ transform-box: fill-box; transform-origin: 50% 100%; animation: sw {T}s {SINE} infinite alternate }}
-    @keyframes sw {{ from {{ transform: skewX(calc(var(--a) * .25deg)) }} to {{ transform: skewX(calc(var(--a) * -1deg)) }} }}
-    .gu {{ animation: gu 6s linear infinite }} @keyframes gu {{ from {{ transform: translateX(0) }} to {{ transform: translateX(-{W + 80}px) }} }}
-    .tw {{ animation: tw 3s {SINE} infinite alternate }} @keyframes tw {{ from {{ opacity: .15 }} to {{ opacity: 1 }} }}
-    """
-    body = (f'<g filter="url(#gg)" class="gl">{"".join(sky)}{grid_rows(gm, bm, x0, y0, cw, lh)}{"".join(gusts)}'
-            f'{ground}{"".join(blades)}</g>')
-    return window(W, H, "~/swayfield : wind", "wind you can direct.", "WIND", "Swayfield", body, css, gray("gg"))
-
-
-def card_ripple():
-    """A drop falls into still water; rings of glyphs carry outward."""
-    W, H = 400, 300
-    T = 5.0
-    cx, cy = W / 2, 34 + (H - 64) * .6
-    rnd = np.random.default_rng(2)
-    fs = 10
-    calm = []
-    for _ in range(90):
-        x, y = rnd.uniform(16, W - 16), rnd.uniform(cy - 70, H - 36)
-        calm.append(f'<text x="{f1(x)}" y="{f1(y)}" fill="{TONES[0]}">{"." if rnd.random() < .8 else "-"}</text>')
-    rings = []
-    for ri, (off, rmax, n) in enumerate(((0, 240, 64), (.38, 228, 60), (.76, 214, 56))):
-        for i in range(n):
-            th = 2 * math.pi * i / n
-            dx, dy = rmax * math.cos(th), rmax * .23 * math.sin(th)
-            tx, ty = -math.sin(th), .23 * math.cos(th)
-            a = (math.degrees(math.atan2(-ty, tx)) + 180) % 180
-            ch = "-" if a < 20 or a > 160 else ("/" if a < 70 else ("|" if a < 110 else "\\"))
-            tone = TONES[3] if ri == 0 else TONES[2 if ri == 1 else 1]
-            rings.append(f'<text class="rg" x="{f1(cx)}" y="{f1(cy)}" fill="{tone}" '
-                         f'style="--dx:{dx:.1f};--dy:{dy:.1f};animation-delay:{off - T:.2f}s">{ch}</text>')
-    css = f"""
-    .wt text {{ font: 700 {fs}px {MONO}; text-anchor: middle; dominant-baseline: central }}
-    .rg {{ animation: rg {T}s cubic-bezier(.2,.55,.35,1) infinite }}
-    @keyframes rg {{
-      0% {{ transform: translate(0, 0); opacity: 0 }}
-      2% {{ opacity: 1 }}
-      82% {{ transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)); opacity: 0 }}
-      100% {{ transform: translate(calc(var(--dx) * 1px), calc(var(--dy) * 1px)); opacity: 0 }}
-    }}
-    .drop {{ animation: drop {T}s cubic-bezier(.55,0,1,.45) infinite }}
-    @keyframes drop {{ 0%, 84% {{ transform: translateY(-{f1(cy - 40)}px); opacity: 0 }} 85% {{ opacity: 1 }} 100% {{ transform: translateY(0); opacity: 1 }} }}
-    .spl {{ animation: spl {T}s linear infinite }}
-    @keyframes spl {{ 0% {{ opacity: 1; transform: translateY(0) }} 8% {{ opacity: 0; transform: translateY(-6px) }} 100% {{ opacity: 0 }} }}
-    """
-    body = f"""<g filter="url(#gw)" class="wt">
-    {"".join(calm)}
-    {"".join(rings)}
-    <g class="drop"><text x="{f1(cx)}" y="{f1(cy - 10)}" fill="{FG}">o</text><text x="{f1(cx)}" y="{f1(cy - 22)}" fill="{TONES[1]}">:</text></g>
-    <g class="spl"><text x="{f1(cx - 9)}" y="{f1(cy - 9)}" fill="{FG}">\\</text><text x="{f1(cx)}" y="{f1(cy - 13)}" fill="{FG}">|</text><text x="{f1(cx + 9)}" y="{f1(cy - 9)}" fill="{FG}">/</text></g>
-    </g>"""
-    return window(W, H, "~/realindex : drop", "drop it. it's there.", "SYNC", "RealIndex", body, css, gray("gw"))
-
-
-def market():
-    W, H = 400, 300
-    rnd = random.Random(3)
-    P = 48
-    vals = []
-    for i in range(P):
-        u = i / P
-        v = (.48 + .22 * math.sin(2 * math.pi * u) + .14 * math.sin(2 * math.pi * 3 * u + 1)
-             + .08 * math.sin(2 * math.pi * 7 * u + 2) + rnd.uniform(-.05, .05))
-        vals.append(min(.98, max(.06, v)))
-    cw, dh, nd = 7.2, 7, 22
-    x0, ybase = 18, 236
-    cells, peaks = [], []
-    for rep in range(3):
-        for i, v in enumerate(vals):
-            x = x0 + (rep * P + i) * cw
-            lit = int(round(v * nd))
-            for j in range(lit):
-                op = .3 + .6 * (j / nd)
-                cells.append(f'<rect x="{f1(x)}" y="{f1(ybase - j * dh)}" width="4.4" height="4.4" fill="{FG}" opacity="{op:.2f}"/>')
-            peaks.append(f'<rect x="{f1(x)}" y="{f1(ybase - lit * dh)}" width="4.4" height="4.4" fill="{FG}"/>')
-    span = P * cw
-    dur = P * .25
-    css = f"""
-    .scroll {{ animation: scroll {dur * 1.6:.1f}s linear infinite }}
-    @keyframes scroll {{ to {{ transform: translateX(-{f1(span)}px) }} }}
-    .lbl {{ font: 400 10px {MONO} }}
-    .blink {{ animation: blink 1s steps(1) infinite }} @keyframes blink {{ 50% {{ opacity: 0 }} }}
-    """
-    defs = f"""<pattern id="dots" width="{cw}" height="{dh}" patternUnits="userSpaceOnUse" x="{x0}" y="{ybase}">
-      <rect width="4.4" height="4.4" fill="{FG}" opacity=".06"/></pattern>
-      <clipPath id="plot"><rect x="16" y="{ybase - nd * dh}" width="{W - 32}" height="{nd * dh + 6}"/></clipPath>"""
+    defs = f"""
+    <clipPath id="b1"><rect x="{sx}" y="96" width="{W - sx}" height="14"/></clipPath>
+    <clipPath id="b2"><rect x="{sx}" y="171" width="{W - sx}" height="9"/></clipPath>
+    <pattern id="dl" width="6" height="3" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="{hex_(PINK)}"/></pattern>"""
     body = f"""
-    <rect x="10" y="38" width="{W - 20}" height="{H - 76}" rx="4" fill="none" stroke="{LINE}"/>
-    <rect x="20" y="31" width="64" height="14" fill="{PANEL}"/>
-    <text class="lbl" x="25" y="42" fill="{MID}">¹ market</text>
-    <rect x="{W - 98}" y="31" width="80" height="14" fill="{PANEL}"/>
-    <text class="lbl" x="{W - 22}" y="42" text-anchor="end" fill="{DIM}">1m · live<tspan class="blink" fill="{FG}"> ●</tspan></text>
-    <rect x="16" y="{ybase - nd * dh}" width="{W - 32}" height="{nd * dh + 6}" fill="url(#dots)"/>
-    <g clip-path="url(#plot)"><g class="scroll">{"".join(cells)}{"".join(peaks)}</g></g>
-    <text class="lbl" x="22" y="{ybase + 24}" fill="{DIM}">scan ▏ gates ▏ fill ▏ stop ▏ state</text>
-    <text class="lbl" x="{W - 22}" y="{ybase + 24}" text-anchor="end" fill="{FG}">ok</text>"""
-    return window(W, H, "~/shortcircuit : btop", "proves it, or it doesn't trade.", "LIVE", "ShortCircuit", body, css, defs)
+    <g class="bg">{layer(bg)}</g>
+    <g class="fl">
+      {layer(subj, sx, 0, ident="face")}
+      <g clip-path="url(#b1)"><use href="#face" class="gl1"/></g>
+      <g clip-path="url(#b2)"><use href="#face" class="gl2"/></g>
+    </g>
+    <g class="scan"><rect x="0" y="0" width="{W}" height="2" fill="url(#dl)" opacity=".55"/></g>"""
+    return poster(W, H, hex_(NAVY), body, css, defs, "PS2CC. A PS2-era character creator: one of its characters, lit by a flashlight, as a dithered print.",
+                  "PS2CC", "characters from another era.", "TRIS 12K · UNITY", hex_(PINK))
+
+
+def card_shortcircuit():
+    from PIL import Image, ImageDraw
+    W, H = 400, 300
+    cols, rows = W // CELL, H // CELL
+    BLACK, DRED, RED, HOT, BLUE = (6, 4, 10), (120, 12, 24), (214, 30, 44), (250, 214, 214), (70, 120, 230)
+    k = 6  # draw large, then shrink into cells
+    ccx, ccy = cols * .5, rows * .42
+
+    def canvas():
+        return Image.new("L", (cols * k, rows * k), 0)
+
+    def shrink(im):
+        return np.asarray(im.resize((cols, rows), Image.LANCZOS), float) / 255
+
+    rng = random.Random(4)
+    rays = canvas()
+    dr = ImageDraw.Draw(rays)
+    for _ in range(150):
+        ang = rng.uniform(0, 2 * math.pi)
+        r0 = rng.uniform(16, 22) * k
+        r1 = r0 + rng.uniform(10, 72) * k
+        x0, y0 = ccx * k + r0 * math.cos(ang), ccy * k + r0 * math.sin(ang)
+        x1, y1 = ccx * k + r1 * math.cos(ang), ccy * k + r1 * math.sin(ang)
+        dr.line((x0, y0, x1, y1), fill=rng.randint(110, 255), width=rng.choice([2, 3, 4, 6]))
+        if rng.random() < .25:  # a spark at the tip
+            dr.ellipse((x1 - 5, y1 - 5, x1 + 5, y1 + 5), fill=255)
+    core = canvas()
+    dc = ImageDraw.Draw(core)
+    R = 16 * k
+    for j, rr in enumerate(range(R, 0, -int(2.2 * k))):
+        dc.ellipse((ccx * k - rr, ccy * k - rr, ccx * k + rr, ccy * k + rr), outline=255 if j % 2 == 0 else 150, width=int(1.2 * k))
+    for _ in range(14):  # broken traces across the core, like a burnt board
+        a0 = rng.uniform(0, 2 * math.pi)
+        pts = [(ccx * k + rng.uniform(.2, .9) * R * math.cos(a0 + t * .4), ccy * k + rng.uniform(.2, .9) * R * math.sin(a0 + t * .4)) for t in range(3)]
+        dc.line(pts, fill=255, width=k)
+    dc.ellipse((ccx * k - 3.5 * k, ccy * k - 3.5 * k, ccx * k + 3.5 * k, ccy * k + 3.5 * k), fill=255)
+    rl = dots(dither(shrink(rays) * .95, 3), {1: DRED, 2: RED})
+    cl = dots(dither(shrink(core), 3), {1: RED, 2: HOT})
+    specks = []
+    for _ in range(16):
+        x, y = rng.uniform(20, W - 20), rng.uniform(20, H - 60)
+        specks.append(f'<rect class="tw" x="{f1(x)}" y="{f1(y)}" width="2" height="2" fill="{hex_(BLUE)}" style="animation-delay:-{rng.uniform(0, 3):.1f}s"/>')
+
+    def ticks(n):
+        out = []
+        p = 112.4
+        for i in range(n):
+            p += rng.uniform(-.9, .8)
+            kind = rng.random()
+            s = (f"{p:7.2f}" if kind < .4 else f"{rng.uniform(-2, 2):+.2f}%" if kind < .6 else
+                 f"{rng.randint(1000, 99999):>6}" if kind < .8 else rng.choice(["fill ok", "stop ok", "state ok", "gate 3/9", "9 ms"]))
+            out.append(s)
+        return out
+
+    col_h = 40 * 11
+    cols_svg = []
+    for ci, x in enumerate((14, 52, W - 92, W - 50)):
+        lines = ticks(40)
+        t = "".join(f'<text x="{x}" y="{12 + i * 11}" fill="{hex_(RED)}" opacity="{rng.uniform(.25, .8):.2f}">{esc(s)}</text>' for i, s in enumerate(lines))
+        dur = rng.choice([18, 24, 30])
+        cols_svg.append(f'<g class="up" style="animation-duration:{dur}s;animation-delay:-{rng.uniform(0, dur):.1f}s">{t}<g transform="translate(0 {col_h})">{t}</g></g>')
+    css = f"""
+    .tk {{ font: 400 8.5px {MONO} }}
+    .up {{ animation-name: up; animation-timing-function: linear; animation-iteration-count: infinite }}
+    @keyframes up {{ to {{ transform: translateY(-{col_h}px) }} }}
+    .spin {{ transform-origin: {f1(ccx * CELL)}px {f1(ccy * CELL)}px; animation: spin 90s linear infinite }}
+    .spin2 {{ transform-origin: {f1(ccx * CELL)}px {f1(ccy * CELL)}px; animation: spin 140s linear infinite reverse; opacity: .45 }}
+    @keyframes spin {{ to {{ transform: rotate(360deg) }} }}
+    .pulse {{ transform-origin: {f1(ccx * CELL)}px {f1(ccy * CELL)}px; animation: pulse 2.4s {SINE} infinite alternate }}
+    @keyframes pulse {{ from {{ transform: scale(.97) }} to {{ transform: scale(1.04) }} }}
+    .flick {{ animation: flick 4s steps(1) infinite }}
+    @keyframes flick {{ 0%, 60% {{ opacity: 1 }} 61% {{ opacity: .55 }} 62% {{ opacity: 1 }} 79% {{ opacity: 1 }} 80% {{ opacity: .7 }} 81%, 100% {{ opacity: 1 }} }}
+    .tw {{ animation: tw 2.6s {SINE} infinite alternate }}
+    @keyframes tw {{ from {{ opacity: .1 }} to {{ opacity: 1 }} }}
+    """
+    rays_svg = layer(rl)
+    body = f"""
+    <g class="tk">{"".join(cols_svg)}</g>
+    <g class="spin2">{rays_svg}</g>
+    <g class="spin flick">{rays_svg}</g>
+    <g class="pulse">{layer(cl)}</g>
+    {"".join(specks)}"""
+    return poster(W, H, hex_(BLACK), body, css, "", "ShortCircuit. A live trading engine: a short circuit of red sparks, with price ticks scrolling past.",
+                  "ShortCircuit", "proves it, or it doesn't trade.", "NSE · LIVE", hex_(RED))
+
+
+def card_realdust():
+    W, H = 590, 300
+    cols, rows = W // CELL, H // CELL
+    NAVY, DEEP, PERI, LIGHT, CORAL = (7, 11, 30), (52, 62, 150), (96, 112, 228), (206, 212, 250), (230, 98, 106)
+    from PIL import Image
+    im = Image.open(ROOT / "art" / "realdust_attic.jpg").convert("L")
+    iw, ih = im.size
+    ch = iw * rows / cols
+    im = im.crop((0, (ih - ch) / 2, iw, (ih + ch) / 2)).resize((int(cols * 1.06), int(rows * 1.06)), Image.LANCZOS)
+    a = np.asarray(im, float) / 255
+    # grade it down to night: only what the lamp touches stays bright
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(float)
+    lx, ly = a.shape[1] * .615, a.shape[0] * .2
+    cone = np.clip(1 - np.abs(xx - lx) / (10 + (yy - ly).clip(0) * .78), 0, 1) ** 1.3 * (yy > ly)
+    lamp = np.exp(-((xx - lx) ** 2 + ((yy - ly) * 1.6) ** 2) / 40)
+    L = a ** 6 * .3 + cone * .75 * a ** 1.4 + lamp * .95
+    art = dots(dither(np.clip(L, 0, 1), 4), {1: DEEP, 2: PERI, 3: LIGHT})
+    rng = random.Random(8)
+    motes = []
+    for i in range(34):
+        x = lx * CELL + rng.uniform(-90, 110)
+        y = rng.uniform(ly * CELL + 20, H - 70)
+        col = hex_(CORAL) if i % 3 == 0 else hex_(LIGHT)
+        dur = rng.choice([8, 12, 16])
+        motes.append(f'<rect class="mo" x="{f1(x)}" y="{f1(y)}" width="2" height="2" fill="{col}" '
+                     f'style="--dx:{rng.uniform(-24, 24):.0f}px;--dy:{rng.uniform(-30, 12):.0f}px;animation-duration:{dur}s,{dur / 4:.0f}s;'
+                     f'animation-delay:-{rng.uniform(0, dur):.1f}s,-{rng.uniform(0, 4):.1f}s"/>')
+    css = f"""
+    .push {{ transform-origin: {f1(lx * CELL)}px {f1(ly * CELL)}px; animation: push 26s {SINE} infinite alternate }}
+    @keyframes push {{ from {{ transform: translate(-8px, -6px) scale(1) }} to {{ transform: translate(-8px, -6px) scale(1.04) }} }}
+    .mo {{ animation-name: drift, tw; animation-timing-function: {SINE}; animation-iteration-count: infinite; animation-direction: alternate }}
+    @keyframes drift {{ to {{ transform: translate(var(--dx), var(--dy)) }} }}
+    @keyframes tw {{ from {{ opacity: .1 }} to {{ opacity: 1 }} }}
+    .lampf {{ animation: lampf 7s steps(1) infinite }}
+    @keyframes lampf {{ 0%, 70% {{ opacity: 0 }} 71% {{ opacity: .5 }} 72% {{ opacity: 0 }} 74% {{ opacity: .3 }} 75%, 100% {{ opacity: 0 }} }}
+    """
+    body = f"""
+    <g class="push">{layer(art)}</g>
+    <rect class="lampf" width="{W}" height="{H}" fill="{hex_(NAVY)}"/>
+    {"".join(motes)}"""
+    return poster(W, H, hex_(NAVY), body, css, "", "RealDust. Dust for Blender: an attic from the RealDust renders, under one lamp, as a dithered print, with dust drifting in the light.",
+                  "RealDust", "time, settled.", "AGE · YEARS", hex_(LIGHT))
+
+
+def card_realworn():
+    from PIL import Image, ImageDraw
+    from scipy import ndimage
+    W, H = 400, 300
+    cols, rows = W // CELL, H // CELL
+    GROUND, SAND, MINT, PURPLE, DARK = (27, 27, 31), (199, 180, 138), (159, 199, 184), (124, 62, 240), (60, 54, 48)
+    rng = np.random.default_rng(3)
+    yy, xx = np.mgrid[0:rows, 0:cols].astype(float)
+    # the brick under the paint: courses, mortar, chips and a few cracks
+    bh, bwid = 7, 17
+    course = (yy // bh).astype(int)
+    off = (course % 2) * bwid / 2
+    u, v = (xx + off) % bwid, yy % bh
+    mortar = (u < 1.2) | (v < 1.2)
+    hgt = np.where(mortar, 0, 1.0) + ndimage.gaussian_filter(rng.normal(0, 1, (rows, cols)), 1.2) * .35
+    crack = Image.new("L", (cols, rows), 0)
+    dc = ImageDraw.Draw(crack)
+    rr = random.Random(2)
+    for _ in range(5):
+        x, y = rr.uniform(0, cols), rr.uniform(0, rows)
+        pts = [(x, y)]
+        for _ in range(12):
+            x += rr.uniform(-4, 4)
+            y += rr.uniform(1, 5)
+            pts.append((x, y))
+        dc.line(pts, fill=255, width=1)
+    hgt -= np.asarray(crack, float) / 255 * 1.2
+    gy, gx = np.gradient(ndimage.gaussian_filter(hgt, .7))
+    shade = np.clip(.72 - gx * 1.2 - gy * 1.2, 0, 1) * np.where(mortar, .12, 1)
+    brick = dots(dither(shade, 3), {1: (128, 104, 72), 2: SAND})
+    # the paint: a pale coat in two inks, with its own grain
+    pn = ndimage.gaussian_filter(rng.normal(0, 1, (rows, cols)), 2.5)
+    paint_lv = np.where(((xx + yy) % 2 == 0), 1, 2) * (pn > -.35)
+    paint = dots(paint_lv, {1: MINT, 2: PURPLE})
+    # the hole: a ragged, dithered edge, scaled up and down to wear and heal
+    hx, hy = cols * .52, rows * .45
+    rad = np.hypot((xx - hx) / 1.15, yy - hy) / (rows * .55)
+    edge = rad + ndimage.gaussian_filter(rng.normal(0, 1, (rows, cols)), 3) * .22
+    hole = dither(np.clip(1.6 - 2.2 * edge, 0, 1), 2)
+    mask_img = dots(hole, {1: (0, 0, 0)})
+    # dots leave gaps; in a mask those gaps would let paint through, so fill them
+    m = np.asarray(mask_img).copy()
+    a = ndimage.binary_dilation(m[..., 3] > 0, iterations=SUPER)
+    m[a] = (0, 0, 0, 255)
+    from PIL import Image as _I
+    mask_img = _I.fromarray(m, "RGBA")
+    cxp, cyp = hx * CELL, hy * CELL
+    css = f"""
+    .wear {{ transform-origin: {f1(cxp)}px {f1(cyp)}px; animation: wear 10s cubic-bezier(.4,0,.2,1) infinite }}
+    @keyframes wear {{
+      0% {{ transform: scale(.05) }} 12% {{ transform: scale(.05) }}
+      55% {{ transform: scale(1.05) }} 78% {{ transform: scale(1.05) }} 100% {{ transform: scale(.05) }}
+    }}
+    .brush {{ animation: brush 10s {SINE} infinite }}
+    @keyframes brush {{
+      0%, 12% {{ transform: translate({f1(cxp)}px, {f1(cyp)}px); opacity: 0 }}
+      16% {{ opacity: 1 }}
+      30% {{ transform: translate({f1(cxp + 60)}px, {f1(cyp - 30)}px) }}
+      44% {{ transform: translate({f1(cxp - 70)}px, {f1(cyp + 20)}px) }}
+      55% {{ transform: translate({f1(cxp + 30)}px, {f1(cyp + 40)}px); opacity: 1 }}
+      60%, 100% {{ opacity: 0; transform: translate({f1(cxp + 30)}px, {f1(cyp + 40)}px) }}
+    }}
+    """
+    defs = f"""<mask id="worn" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}">
+      <rect width="{W}" height="{H}" fill="#fff"/>
+      <g class="wear">{layer(mask_img)}</g>
+    </mask>"""
+    body = f"""
+    {layer(brick)}
+    <g mask="url(#worn)">{layer(paint)}</g>
+    <g class="brush"><rect x="-14" y="-14" width="28" height="28" fill="none" stroke="{hex_(SAND)}" stroke-width="1.5" stroke-dasharray="2 3"/>
+      <rect x="-1.5" y="-1.5" width="3" height="3" fill="{hex_(SAND)}"/></g>"""
+    return poster(W, H, hex_(GROUND), body, css, defs, "RealWorn. Paintable wear for Blender: a painted wall wearing through to the brick and back, as a dithered print.",
+                  "RealWorn", "wear, painted on.", "LAYER · REVEAL", hex_(SAND))
+
+
+def card_swayfield():
+    from PIL import Image, ImageDraw
+    W, H = 590, 300
+    cols, rows = W // CELL, H // CELL
+    NIGHT, DUSK, LAV, MINT, BRIGHT = (8, 12, 22), (40, 52, 96), (184, 168, 240), (110, 190, 160), (214, 244, 226)
+    rng = random.Random(6)
+    yy, xx = np.mgrid[0:rows, 0:cols].astype(float)
+    sky = .28 * (yy / rows) ** 1.6
+    mx, my, mr = cols * .8, rows * .24, 11
+    d = np.hypot(xx - mx, yy - my)
+    mz = np.sqrt(np.clip(1 - (d / mr) ** 2, 0, 1))
+    moon = (d < mr) * np.clip(.35 + .65 * (mz * .6 - (xx - mx) / mr * .45 - (yy - my) / mr * .3), 0, 1)
+    halo = np.exp(-((d - mr).clip(0) / 9) ** 2) * .35 * (d >= mr)
+    hills = rows * .62 - 6 * np.sin(xx * .03 + 1) - 3 * np.sin(xx * .09)
+    L_sky = np.where(yy > hills, .1, sky) + halo
+    stars = np.random.default_rng(1).random((rows, cols)) < .012
+    skylv = dither(L_sky, 2)
+    skylv[stars & (yy < hills)] = 1
+    mlv = dither(moon, 3) + 1
+    skylv[d < mr] = mlv[d < mr]
+    skyimg = dots(np.clip(skylv, 0, 3), {1: DUSK, 2: LAV, 3: BRIGHT})
+    k = 5
+
+    def strip(y0, hmin, hmax, n, tone):
+        im = Image.new("L", (cols * k, rows * k), 0)
+        dr = ImageDraw.Draw(im)
+        for _ in range(n):
+            x = rng.uniform(-10, cols + 10) * k
+            hh = rng.uniform(hmin, hmax) * k
+            lean = rng.uniform(-4, 9) * k
+            pts = [(x + lean * (t / 8) ** 2, y0 * k - hh * t / 8) for t in range(9)]
+            dr.line(pts, fill=int(255 * tone * rng.uniform(.7, 1)), width=rng.choice([3, 4, 5]))
+        a = np.asarray(im.resize((cols, rows), Image.LANCZOS), float) / 255
+        return dots(dither(a * 1.15, 3), {1: MINT, 2: BRIGHT})
+
+    back = strip(rows * .7, 6, 14, 260, .45)
+    mid = strip(rows * .86, 10, 26, 300, .7)
+    front = strip(rows + 2, 18, 44, 240, 1)
+    streaks = "".join(f'<rect class="wind" x="{W}" y="{rng.uniform(30, H * .55):.0f}" width="{rng.choice([12, 18, 24])}" height="2" fill="{hex_(LAV)}" '
+                      f'style="animation-delay:-{rng.uniform(0, 7):.1f}s;animation-duration:{rng.choice([5, 7, 9])}s"/>' for _ in range(7))
+    flies = "".join(f'<rect class="fly" x="{rng.uniform(30, W - 30):.0f}" y="{rng.uniform(H * .45, H * .8):.0f}" width="2" height="2" fill="{hex_(LAV)}" '
+                    f'style="animation-delay:-{rng.uniform(0, 6):.1f}s"/>' for _ in range(12))
+    css = f"""
+    .sw1, .sw2, .sw3 {{ transform-box: fill-box; transform-origin: 50% 100% }}
+    .sw1 {{ animation: sw 3.4s {SINE} infinite alternate; --a: 3deg }}
+    .sw2 {{ animation: sw 2.8s {SINE} infinite alternate -.6s; --a: 5deg }}
+    .sw3 {{ animation: sw 2.3s {SINE} infinite alternate -1.1s; --a: 7deg }}
+    @keyframes sw {{ from {{ transform: skewX(calc(var(--a) * .2)) }} to {{ transform: skewX(calc(var(--a) * -1)) }} }}
+    .wind {{ animation-name: wind; animation-timing-function: linear; animation-iteration-count: infinite }}
+    @keyframes wind {{ to {{ transform: translateX(-{W + 40}px) }} }}
+    .fly {{ animation: fly 3s {SINE} infinite alternate }}
+    @keyframes fly {{ from {{ opacity: .05; transform: translate(0, 0) }} to {{ opacity: 1; transform: translate(10px, -6px) }} }}
+    """
+    body = f"""
+    {layer(skyimg)}
+    {streaks}
+    <g class="sw1">{layer(back)}</g>
+    {flies}
+    <g class="sw2">{layer(mid)}</g>
+    <g class="sw3">{layer(front)}</g>"""
+    return poster(W, H, hex_(NIGHT), body, css, "", "Swayfield. One-click animated grass for Blender: a meadow under a moon, swaying in the wind, as a dithered print.",
+                  "Swayfield", "wind you can direct.", "WIND · ROLLING MEADOW", hex_(BRIGHT))
+
+
+def card_realindex():
+    W, H = 400, 300
+    cols, rows = W // CELL, H // CELL
+    NAVY, INDIGO, PERI, WHITE, CORAL = (7, 10, 26), (52, 62, 160), (98, 114, 232), (222, 226, 255), (232, 100, 100)
+    rad = 15
+    slots = [(cols * x, rows * y) for y in (.3, .66) for x in (.2, .5, .8)]
+    empty = 4
+    L = np.zeros((rows, cols))
+    yy, xx = np.mgrid[0:rows, 0:cols].astype(float)
+    light = np.array([-.5, -.6, .62])
+    light /= np.linalg.norm(light)
+
+    def ball(cx, cy, kind):
+        dx, dy = (xx - cx) / rad, (yy - cy) / rad
+        rr = dx * dx + dy * dy
+        inside = rr < 1
+        nz = np.sqrt(np.clip(1 - rr, 0, 1))
+        lam = np.clip(dx * light[0] + dy * light[1] + nz * light[2], 0, 1)
+        spec = np.clip(lam, 0, 1) ** 24
+        if kind == 0:   # matte clay
+            v = .15 + .7 * lam
+        elif kind == 1:  # metal: a horizon band reflected
+            v = .1 + .8 * (np.abs(np.sin(dy * 3.2 + dx * .4)) ** 3) * (.4 + .6 * lam) + spec
+        elif kind == 2:  # checker texture
+            v = (.2 + .65 * lam) * np.where((np.floor((dx / (nz + .4)) * 3) + np.floor(dy * 3)) % 2 == 0, 1, .45)
+        elif kind == 3:  # glass: rim and highlight
+            v = .12 + .75 * (rr ** 2.2) + spec * 1.2
+        elif kind == 5:  # rough stone
+            v = (.15 + .7 * lam) * (.7 + .3 * np.sin(dx * 13) * np.sin(dy * 11))
+        else:
+            v = 0
+        return np.where(inside, np.clip(v, 0, 1), 0)
+
+    for i, (cx, cy) in enumerate(slots):
+        if i != empty:
+            L = np.maximum(L, ball(cx, cy, i))
+        sh = np.exp(-(((xx - cx) / (rad * 1.1)) ** 2 + ((yy - cy - rad * 1.05) / 2.2) ** 2))
+        L = np.maximum(L, sh * .22)
+    lib = dots(dither(L, 4), {1: INDIGO, 2: PERI, 3: WHITE})
+    # the new asset, on its own layer so it can fall into the empty slot
+    ex, ey = slots[empty]
+    nb = np.zeros((rows, cols))
+    dxx, dyy = (xx - ex) / rad, (yy - ey) / rad
+    rr = dxx * dxx + dyy * dyy
+    nz = np.sqrt(np.clip(1 - rr, 0, 1))
+    lam = np.clip(dxx * light[0] + dyy * light[1] + nz * light[2], 0, 1)
+    nb = np.where(rr < 1, .2 + .75 * lam + lam ** 24, 0)
+    newball = dots(dither(np.clip(nb, 0, 1), 3), {1: CORAL, 2: WHITE})
+    px, py = ex * CELL, ey * CELL
+    labels = ["bricks_2k", "chrome", "checker", "glass", "", "slate_4k"]
+    tags = "".join(f'<text x="{f1(x * CELL)}" y="{f1((y + rad + 6) * CELL)}" text-anchor="middle" fill="{hex_(PERI)}" opacity=".8">{t}</text>'
+                   for (x, y), t in zip(slots, labels) if t)
+    css = f"""
+    .lbl {{ font: 400 8.5px {MONO} }}
+    .drop {{ animation: drop 6s linear infinite }}
+    @keyframes drop {{
+      0% {{ transform: translateY(-{f1(py + 40)}px); opacity: 0; animation-timing-function: cubic-bezier(.5,0,1,.5) }}
+      2% {{ opacity: 1 }}
+      16% {{ transform: translateY(0); animation-timing-function: cubic-bezier(0,.5,.5,1) }}
+      21% {{ transform: translateY(-14px); animation-timing-function: cubic-bezier(.5,0,1,.5) }}
+      26% {{ transform: translateY(0) }}
+      86% {{ transform: translateY(0); opacity: 1 }}
+      92%, 100% {{ transform: translateY(0); opacity: 0 }}
+    }}
+    .ring {{ transform-origin: {f1(px)}px {f1(py + rad * CELL)}px; animation: ring 6s cubic-bezier(.2,.6,.4,1) infinite }}
+    @keyframes ring {{ 0%, 15.9% {{ transform: scale(.3); opacity: 0 }} 16% {{ opacity: .9 }} 40%, 100% {{ transform: scale(2.4); opacity: 0 }} }}
+    .tagn {{ animation: tagn 6s steps(1) infinite }}
+    @keyframes tagn {{ 0%, 26% {{ opacity: 0 }} 27%, 86% {{ opacity: .9 }} 92%, 100% {{ opacity: 0 }} }}
+    """
+    body = f"""
+    {layer(lib)}
+    <ellipse class="ring" cx="{f1(px)}" cy="{f1(py + rad * CELL)}" rx="{f1(rad * CELL)}" ry="{f1(rad * CELL * .22)}" fill="none" stroke="{hex_(CORAL)}" stroke-width="2" stroke-dasharray="2 3"/>
+    <g class="drop">{layer(newball)}</g>
+    <g class="lbl">{tags}<text class="tagn" x="{f1(px)}" y="{f1((ey + rad + 6) * CELL)}" text-anchor="middle" fill="{hex_(CORAL)}">new_download</text></g>"""
+    return poster(W, H, hex_(NAVY), body, css, "", "RealIndex. A self-building asset library for Blender: material balls, with a new download dropping into its slot, as a dithered print.",
+                  "RealIndex", "drop it. it's there.", "ASSETS · 6", hex_(WHITE))
 
 
 def ascii_planet(cols=38, rows=15):
@@ -788,12 +915,12 @@ def heading(num, title):
 def main():
     files = {
         "hero.svg": hero(),
-        "card-ps2cc.svg": card_torus(),
-        "card-shortcircuit.svg": market(),
-        "card-realworn.svg": card_contours(),
-        "card-realdust.svg": card_ranges(),
-        "card-swayfield.svg": card_grass(),
-        "card-realindex.svg": card_ripple(),
+        "card-ps2cc.svg": card_ps2cc(),
+        "card-shortcircuit.svg": card_shortcircuit(),
+        "card-realworn.svg": card_realworn(),
+        "card-realdust.svg": card_realdust(),
+        "card-swayfield.svg": card_swayfield(),
+        "card-realindex.svg": card_realindex(),
         "card-stack.svg": neofetch(),
         "btn-portfolio.svg": button("portfolio"),
         "btn-linkedin.svg": button("linkedin"),
