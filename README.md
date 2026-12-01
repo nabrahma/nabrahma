@@ -2,10 +2,7 @@
 
 <img src="assets/hero.svg" width="100%" alt="nabrahma. A kitchen at 3am that I built and rendered in 3D, animated: the fridge light hums, a fan turns in the vent, dust drifts in the light." />
 
-<a href="https://portfolio-nabaskarbrahma.vercel.app/"><img src="assets/btn-portfolio.svg" height="58" alt="Portfolio" /></a>
-<a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="58" alt="LinkedIn" /></a>
-<a href="https://nabaskarbrahma.itch.io/"><img src="assets/btn-itch.svg" height="58" alt="itch.io" /></a>
-<a href="mailto:nabaskarforcode99@gmail.com"><img src="assets/btn-email.svg" height="58" alt="Email" /></a>
+<a href="https://portfolio-nabaskarbrahma.vercel.app/"><img src="assets/btn-portfolio.svg" height="150" alt="Portfolio" /></a><a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="150" alt="LinkedIn" /></a><a href="https://nabaskarbrahma.itch.io/"><img src="assets/btn-itch.svg" height="150" alt="itch.io" /></a><a href="mailto:nabaskarforcode99@gmail.com"><img src="assets/btn-email.svg" height="150" alt="Email" /></a>
 
 </div>
 
@@ -37,7 +34,7 @@
 
 <div align="center">
 
-<img src="assets/oss.svg" width="99.5%" alt="Open source: pull requests merged upstream, issues closed, and one dot for every merged PR, coloured by project." />
+<img src="assets/oss.svg" width="99.5%" alt="Open source, as a billboard over a rainy street: pull requests merged, issues closed, and one dot for every merged PR coloured by project, with a crowd of pixel characters looking up at it." />
 
 <sub>mostly Go, in the request path of <a href="https://github.com/volcano-sh/kthena">kthena</a>. <a href="https://github.com/pulls?q=is%3Apr+author%3Anabrahma+is%3Amerged">every merged PR</a></sub>
 

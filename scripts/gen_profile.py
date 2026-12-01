@@ -1237,52 +1237,119 @@ def neofetch():
 
 # ---------------------------------------------------------------- buttons and headings
 
-ICONS = {
-    "portfolio": ["0001000", "0011100", "1111111", "0111110", "0011100", "0110110", "1100011"],
-    "linkedin": ["1111111", "1011111", "1111111", "1010001", "1010101", "1010101", "1111111"],
-    "itch.io": ["0111110", "1101011", "1000101", "1101011", "1111111", "1100011", "1000001"],
-    "email": ["1111111", "1100011", "1010101", "1001001", "1000001", "1000001", "1111111"],
+SIGNS = {
+    #            width, screen x, y, w, h, kind
+    "portfolio": (236, 14, 34, 208, 84, "white"),
+    "linkedin": (204, 16, 48, 172, 64, "blue"),
+    "itch.io": (196, 14, 40, 168, 74, "red"),
+    "email": (180, 14, 54, 152, 70, "green"),
 }
-INKS = {"portfolio": (236, 172, 232), "linkedin": (140, 156, 255), "itch.io": (236, 110, 110), "email": (159, 210, 190)}
 
 
 def button(label, i=0):
-    """A pixel button: LED dot lettering, a pixel icon, notched corners, and a
-    shine that crosses each button in turn along the row."""
-    import dotfont
-    ink = INKS[label]
-    GROUND, TEXT = (8, 11, 28), (226, 230, 255)
-    C = 3
-    txt = label.upper()
-    tw = dotfont.width(txt, C)
-    TOP = 16                      # air above the button, so it sits clear of the hero
-    bh = 40
-    w = 16 + 7 * 2 + 12 + tw + 18
-    h = TOP + bh + 2
-    n = 4
-    x0, y0, x1, y1 = 1, TOP, w - 1, TOP + bh
-    box = (f"M{x0 + n} {y0}H{x1 - n}V{y0 + n}H{x1}V{y1 - n}H{x1 - n}V{y1}H{x0 + n}V{y1 - n}H{x0}V{y0 + n}H{x0 + n}Z")
-    ty = TOP + (bh - 7 * C) / 2 + .5
-    css = f"""
-    .sh {{ animation: sh 6s cubic-bezier(.45,0,.55,1) infinite; animation-delay: {i * .22:.2f}s }}
-    @keyframes sh {{ 0% {{ transform: translateX(-60px) skewX(-20deg) }} 22%, 100% {{ transform: translateX({w + 40}px) skewX(-20deg) }} }}
-    .ic {{ animation: ic 6s steps(1) infinite; animation-delay: {i * .22:.2f}s }}
-    @keyframes ic {{ 0%, 8% {{ opacity: 1 }} 9% {{ opacity: .35 }} 11%, 100% {{ opacity: 1 }} }}
     """
-    defs = f"""<clipPath id="bx"><path d="{box}"/></clipPath>
-    <pattern id="dz" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="{hex_(ink)}"/></pattern>
-    <pattern id="dz2" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="{hex_(ink)}"/></pattern>"""
-    body = f"""
-  <path d="{box}" fill="{hex_(GROUND)}"/>
-  <g clip-path="url(#bx)">
-    <rect x="0" y="{y1 - 11}" width="{w}" height="6" fill="url(#dz)" opacity=".35"/>
-    <rect x="0" y="{y1 - 5}" width="{w}" height="5" fill="url(#dz2)" opacity=".4"/>
-    <rect class="sh" x="0" y="{TOP}" width="18" height="{bh}" fill="#fff" opacity=".1"/>
-  </g>
-  <path d="{box}" fill="none" stroke="{hex_(ink)}" stroke-width="1.5" stroke-opacity=".8"/>
-  <path class="ic" d="{dotfont.bitmap(ICONS[label], 16, TOP + (bh - 14) / 2, 2, 2)}" fill="{hex_(ink)}"/>
-  <path d="{dotfont.dots(txt, 16 + 14 + 12, ty, C, 2)}" fill="{hex_(TEXT)}"/>"""
-    return svg(w, h, label, body, css, defs)
+    A street sign for one link, hung from a steel beam that runs on through
+    the next link's image, so the four read as one strip of signage at night:
+    a white panel with the word sprayed on it, a blue LED board, a red striped
+    screen, a green LED sign. Each is its own image so each stays its own link.
+    """
+    import billboard as bb
+    import dotfont
+    W, sx, sy, sw, sh, kind = SIGNS[label]
+    H = 150
+    rng = random.Random(30 + i)
+    defs, body, css = [], [], []
+    hd, hz = bb.haze(W, H)
+    defs.append(hd)
+    body.append(hz)
+    td, ts = bb.towers(W, H, random.Random(40 + i), 0, "#163947", 120, 26, "#ffb27a", .22, 5, 7)
+    defs.append(td + '<linearGradient id="fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a5866" stop-opacity=".2"/>'
+                     '<stop offset="1" stop-color="#0d1117" stop-opacity=".95"/></linearGradient>')
+    body.append(ts + f'<rect width="{W}" height="{H}" fill="url(#fog)" opacity=".75"/>')
+    glow = {"white": "#e6fdff", "blue": "#4f7bff", "red": "#ff3b5c", "green": "#2ff08f"}[kind]
+    gd, gs = bb.halo(sx + sw / 2, sy + sh / 2, sw * .9, sh * 1.1, glow, "gl", .3 if kind == "white" else .26)
+    defs.append(gd)
+    body.append(f'<g class="dim">{gs}</g>')
+    # the beam, a cable sagging between the clamps at each edge, rods down to the case
+    body.append(bb.cable(0, 20, W, 20, 16 + i * 5, 3))
+    body.append(bb.beam(W, 8, 12))
+    body.append(f'<rect x="-3" y="6" width="6" height="16" fill="#1c2a36"/><rect x="{W - 3}" y="6" width="6" height="16" fill="#1c2a36"/>')
+    body.append(bb.rods(sx + 22, sx + sw - 22, 20, sy - 4))
+    body.append(bb.bezel(sx - 4, sy - 4, sw + 8, sh + 8, 4))
+    x0, y0, x1, y1 = sx, sy, sx + sw, sy + sh
+    defs.append(f'<clipPath id="scr"><rect x="{x0}" y="{y0}" width="{sw}" height="{sh}"/></clipPath>')
+    face = []
+    txt = label.upper()
+    if kind == "white":
+        defs.append('<linearGradient id="wp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/>'
+                    '<stop offset=".5" stop-color="#cdf4ff"/><stop offset="1" stop-color="#effcff"/></linearGradient>'
+                    '<filter id="mist" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1"/></filter>')
+        defs.append(bb.columns("cols", x0, y0))
+        face.append(f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="url(#wp)"/>'
+                    f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="url(#cols)" opacity=".55"/>')
+        size = 25
+        _, tw = bb.spray_svg(txt, 0, 0, size, "#000", seed=9)
+        sp, _ = bb.spray_svg(txt, x0 + (sw - tw) / 2 - 2, y0 + (sh - size) / 2 - 4, size, "#0b1218", seed=9, blur_id="mist")
+        face.append(sp)
+        face.append(bb.dead_columns(x0, y0, sw, sh, rng, 3))
+        face.append(bb.crack(x1 - 26, y0 + 18, random.Random(3), 22, "#5c7c8a", .8))
+    else:
+        if kind == "blue":
+            bg, off, ink, shadow = "#0a2380", "#1a3fc0", "#eef3ff", "#7fb0ff"
+        elif kind == "red":
+            bg, off, ink, shadow = "#e8304f", None, "#ffffff", "#5a0012"
+        else:
+            bg, off, ink, shadow = "#1fd67a", "#13a95e", "#ffffff", "#ff4fa0"
+        face.append(f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="{bg}"/>')
+        if off:
+            defs.append(bb.led_grid("led", x0, y0, off))
+            face.append(f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="url(#led)"/>')
+        else:
+            defs.append(bb.hstripes("hs", x0, y0, "#ff5a74", "#b30f2c", 3))
+            face.append(f'<rect x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="url(#hs)" opacity=".85"/>')
+        tw = dotfont.width(txt, 3)
+        tx = x0 + round((sw - tw) / 6) * 3
+        ty = y0 + (9 if kind != "green" else 12)
+        face.append(f'<path d="{dotfont.dots(txt, tx + 1, ty + 1, 3, 2)}" fill="{shadow}" opacity=".8"/>'
+                    f'<path class="tf" d="{dotfont.dots(txt, tx, ty, 3, 2)}" fill="{ink}"/>')
+        sub = {"blue": "CONNECT", "red": "PLAY  GAMES  JAMS", "green": "SAY HI"}[kind]
+        if kind == "green":
+            st = dotfont.width(sub, 2)
+            face.append(f'<path d="{dotfont.dots(sub, x0 + round((sw - st) / 4) * 2, ty + 30, 2, 2)}" fill="#04361e"/>')
+        else:
+            row = f"{sub}  ·  " * 6
+            mw = len(f"{sub}  ·  ") * 6.6
+            face.append(f'<rect x="{x0}" y="{y1 - 20}" width="{sw}" height="20" fill="#000" opacity=".35"/>'
+                        f'<g class="mq"><text class="k" x="{x0 + 6}" y="{y1 - 6}" fill="{ink}">{esc(row)}</text></g>')
+            css.append(f".mq {{ animation: mq {mw / 30:.1f}s linear infinite }} @keyframes mq {{ to {{ transform: translateX(-{mw:.1f}px) }} }}")
+    defs.append('<linearGradient id="rf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+                '<stop offset=".8" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+                f'<clipPath id="gb"><rect x="{x0}" y="{y0 + sh * .45:.0f}" width="{sw}" height="7"/></clipPath>')
+    body.append(f'<g clip-path="url(#scr)"><g id="face">{"".join(face)}</g>'
+                f'<g class="gl"><use href="#face" clip-path="url(#gb)"/></g>'
+                f'<rect class="ref" x="{x0}" y="{y0 - 40}" width="{sw}" height="40" fill="url(#rf)"/>'
+                f'<rect class="flk" x="{x0}" y="{y0}" width="{sw}" height="{sh}" fill="#06141c"/></g>')
+    # cables falling out of the case, out of frame
+    body.append(bb.drop(sx + 18 + rng.uniform(0, 20), y1 + 4, rng.uniform(-14, 14), H - y1, 2.6, rng.uniform(-8, 8)))
+    body.append(bb.drop(x1 - 30 - rng.uniform(0, 20), y1 + 4, rng.uniform(-14, 14), H - y1, 3.2, rng.uniform(-8, 8)))
+    # rain
+    rr = random.Random(5 + i)
+    streaks = "".join(f'<path d="M{rr.uniform(0, 120):.0f} {rr.uniform(0, 120):.0f}l-1.4 {rr.uniform(9, 14):.0f}"/>' for _ in range(16))
+    defs.append(f'<pattern id="r1" width="120" height="120" patternUnits="userSpaceOnUse"><g stroke="#cff6ff" stroke-width=".7" opacity=".3">{streaks}</g></pattern>')
+    body.append(f'<rect class="rain" x="0" y="-120" width="{W}" height="{H + 120}" fill="url(#r1)"/>')
+    t0 = 20 + i * 17   # each sign stutters at its own moment
+    css.append(f"""
+    .k {{ font: 700 9.5px {MONO}; letter-spacing: 1px }}
+    .ref {{ animation: ref {3.6 + i * .5:.1f}s linear infinite }} @keyframes ref {{ to {{ transform: translateY({sh + 40}px) }} }}
+    .flk {{ opacity: 0; animation: flk 6s steps(1) infinite }}
+    @keyframes flk {{ 0%, {t0}% {{ opacity: 0 }} {t0 + 1}% {{ opacity: .45 }} {t0 + 2}% {{ opacity: 0 }} {t0 + 4}% {{ opacity: .28 }} {t0 + 5}%, 100% {{ opacity: 0 }} }}
+    .dim {{ animation: dim 6s steps(1) infinite }}
+    @keyframes dim {{ 0%, {t0}% {{ opacity: 1 }} {t0 + 1}% {{ opacity: .5 }} {t0 + 2}% {{ opacity: 1 }} {t0 + 4}% {{ opacity: .7 }} {t0 + 5}%, 100% {{ opacity: 1 }} }}
+    .gl {{ opacity: 0; animation: gl 6s steps(1) infinite }}
+    @keyframes gl {{ 0%, {t0}% {{ opacity: 0; transform: translateX(0) }} {t0 + 1}% {{ opacity: 1; transform: translateX(8px) }} {t0 + 2.5}% {{ transform: translateX(-5px) }} {t0 + 4}%, 100% {{ opacity: 0 }} }}
+    .rain {{ animation: rain .9s linear infinite }} @keyframes rain {{ to {{ transform: translateY(120px) }} }}
+    """)
+    return svg(W, H, label, "".join(body), "".join(css), "".join(defs))
 
 
 def heading(num, title):
