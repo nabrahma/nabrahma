@@ -14,19 +14,19 @@
 <img src="assets/h-tools.svg" width="100%" alt="Things I make" />
 
 <p align="center">
-<a href="https://github.com/nabrahma/CCPS2"><img src="assets/card-ps2cc.svg" width="59%" alt="PS2CC. Characters from another era." /></a>
-<a href="https://github.com/nabrahma/ShortCircuit"><img src="assets/card-shortcircuit.svg" width="40%" alt="ShortCircuit. Proves it, or it doesn't trade." /></a>
+<a href="https://github.com/nabrahma/CCPS2"><img src="assets/card-ps2cc.svg" width="59%" alt="PS2CC. Characters from another era. A PS2-style creator menu steps through head, hair and jacket while the character rebuilds and a wireframe pass shows its mesh." /></a>
+<a href="https://github.com/nabrahma/ShortCircuit"><img src="assets/card-shortcircuit.svg" width="40%" alt="ShortCircuit. Proves it, or it doesn't trade. One session read live: extension over VWAP, rejection, volume decay, the trigger break, a stop held at the broker, then setup, fill, stop and state proved." /></a>
 </p>
 
 <img src="assets/h-blender.svg" width="100%" alt="Realism, without the node spaghetti" />
 
 <p align="center">
-<a href="https://github.com/nabrahma/RealWorn"><img src="assets/card-realworn.svg" width="40%" alt="RealWorn. Wear, painted on." /></a>
-<a href="https://github.com/nabrahma/RealDust"><img src="assets/card-realdust.svg" width="59%" alt="RealDust. Time, settled." /></a>
+<a href="https://github.com/nabrahma/RealWorn"><img src="assets/card-realworn.svg" width="40%" alt="RealWorn. Wear, painted on. A brush wears through paint and primer down to the brick." /></a>
+<a href="https://github.com/nabrahma/RealDust"><img src="assets/card-realdust.svg" width="59%" alt="RealDust. Time, settled. The Age control runs from new to abandoned as dust settles on every face that looks up." /></a>
 </p>
 <p align="center">
-<a href="https://github.com/nabrahma/Swayfield"><img src="assets/card-swayfield.svg" width="59%" alt="Swayfield. Wind you can direct." /></a>
-<a href="https://github.com/nabrahma/RealIndex"><img src="assets/card-realindex.svg" width="40%" alt="RealIndex. Drop it. It's there." /></a>
+<a href="https://github.com/nabrahma/Swayfield"><img src="assets/card-swayfield.svg" width="59%" alt="Swayfield. Wind you can direct. Long grass in a crosswind, with gust streaks racing across it." /></a>
+<a href="https://github.com/nabrahma/RealIndex"><img src="assets/card-realindex.svg" width="40%" alt="RealIndex. Drop it. It's there. The asset browser converts a new download and it drops into the library." /></a>
 </p>
 
 <p align="center">
