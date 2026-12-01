@@ -1,130 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="214"
-     viewBox="0 0 720 214" role="img" aria-label="open source contribution stats: 41 pull requests merged into 2 upstream projects">
+<svg xmlns="http://www.w3.org/2000/svg" width="990" height="236" viewBox="0 0 990 236" role="img"
+     aria-label="open source: 41 pull requests merged upstream, of 54 opened, into 4 projects; 17 of 22 issues closed">
+  <title>open source: 41 pull requests merged upstream into 4 projects</title>
   <style>
-    .bg     { fill: #0d1117 }
-    .frame  { fill: none; stroke: #30363d; stroke-width: 1 }
-    .ttl    { font: 600 13px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #f0f6fc; letter-spacing: 1.4px }
-    .hdr    { font: 400 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #58a6ff }
-    .lbl    { font: 400 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #8b949e; letter-spacing: 1px }
-    .val    { font: 400 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #e6edf3 }
-    .foot   { font: 400 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #6e7681 }
-    .track  { fill: #21262d }
-    .fill   { fill: #58a6ff }
-    .chipbg { fill: #161b22; stroke: #30363d; stroke-width: 1 }
-    .chiptx { font: 400 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #8b949e }
-    .chipn  { fill: #58a6ff; font-weight: 600 }
-    .rule   { stroke: #21262d; stroke-width: 1 }
-
-    @media (prefers-color-scheme: light) {
-      .bg { fill: #ffffff } .frame { stroke: #d0d7de }
-      .ttl { fill: #1f2328 } .hdr { fill: #0969da }
-      .lbl { fill: #656d76 } .val { fill: #1f2328 }
-      .foot { fill: #8c959f } .track { fill: #eaeef2 } .fill { fill: #0969da }
-      .chipbg { fill: #f6f8fa; stroke: #d0d7de }
-      .chiptx { fill: #656d76 } .chipn { fill: #0969da }
-      .rule { stroke: #eaeef2 }
-      .gA, .gC { stop-color: #0969da } .gB { stop-color: #218bff }
-    }
-
-    /* bars grow once, then a highlight keeps sliding along the filled part */
-    .fill  { transform-box: fill-box; transform-origin: left center; transform: scaleX(0);
-             animation: grow 1s cubic-bezier(.2,.85,.25,1) both }
-    @keyframes grow { to { transform: scaleX(1) } }
-
-    .val   { opacity: 0; animation: rise .5s ease-out both }
-    @keyframes rise { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: translateY(0) } }
-
-    .gleam { animation-duration: 3.6s; animation-timing-function: ease-in-out;
-             animation-iteration-count: infinite }
-    .g0 { animation-name: gleam0 } .g1 { animation-name: gleam1 } .g2 { animation-name: gleam2 }
-    @keyframes gleam0 {
-      0%       { transform: translateX(-100px); opacity: 0 }
-      14%      { opacity: .95 }
-      66%      { opacity: .95 }
-      78%,100% { transform: translateX(513px); opacity: 0 }
-    }
-    @keyframes gleam1 {
-      0%       { transform: translateX(-100px); opacity: 0 }
-      14%      { opacity: .95 }
-      66%      { opacity: .95 }
-      78%,100% { transform: translateX(522px); opacity: 0 }
-    }
-    @keyframes gleam2 {
-      0%       { transform: translateX(-100px); opacity: 0 }
-      14%      { opacity: .95 }
-      66%      { opacity: .95 }
-      78%,100% { transform: translateX(676px); opacity: 0 }
-    }
-
-    .chip  { opacity: 0; animation: rise .5s ease-out both }
-
+    .t { font: 400 10.5px ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, monospace }
+    .l { font: 700 11px ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 1.6px }
+    .live { animation: live 1.2s cubic-bezier(.37,0,.63,1) infinite alternate }
+    @keyframes live { from { opacity: .2 } to { opacity: 1 } }
+    .band { animation: band 5s cubic-bezier(.45,0,.55,1) infinite }
+    @keyframes band { 0% { transform: translateX(-200px) } 60%, 100% { transform: translateX(1030px) } }
+    .pr { animation: pop .35s ease-out backwards }
+    @keyframes pop { from { opacity: 0; transform: translateY(-6px) } }
+    .scan { animation: scan 7s linear infinite }
+    @keyframes scan { from { transform: translateY(-4px) } to { transform: translateY(240px) } }
+    .grow0 { animation: grow0 1.4s steps(33, end) 0.30s backwards }@keyframes grow0 { from { transform: translateX(-198px) } to { transform: translateX(0) } }
+.grow1 { animation: grow1 1.4s steps(34, end) 0.55s backwards }@keyframes grow1 { from { transform: translateX(-204px) } to { transform: translateX(0) } }
+.grow2 { animation: grow2 1.4s steps(44, end) 0.80s backwards }@keyframes grow2 { from { transform: translateX(-264px) } to { transform: translateX(0) } }
     @media (prefers-reduced-motion: reduce) {
       * { animation: none !important }
-      .fill { transform: scaleX(1) }
-      .val, .chip { opacity: 1 }
-      .gleam { opacity: 0 }
     }
   </style>
-
-  <defs>
-    <linearGradient id="gleamGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop class="gA" offset="0"   stop-color="#58a6ff" stop-opacity="0"/>
-      <stop class="gB" offset=".5"  stop-color="#c9e2ff" stop-opacity=".85"/>
-      <stop class="gC" offset="1"   stop-color="#58a6ff" stop-opacity="0"/>
-    </linearGradient>
-    <clipPath id="clip0"><rect x="22" y="77" width="513" height="8" rx="4"/></clipPath>
-    <clipPath id="clip1"><rect x="22" y="119" width="522" height="8" rx="4"/></clipPath>
-    <clipPath id="clip2"><rect x="22" y="161" width="676" height="8" rx="4"/></clipPath>
-  </defs>
-
-  <rect class="bg" width="720" height="214" rx="10"/>
-  <rect class="frame" x=".5" y=".5" width="719" height="213" rx="10"/>
-
-  <text class="ttl" x="22" y="32">OPEN SOURCE</text>
-  <text class="hdr" x="698" y="32" text-anchor="end">30 merged PRs, all upstream</text>
-  <line class="rule" x1="22" y1="44" x2="698" y2="44"/>
-
-  <g>
-    <text class="lbl" x="22" y="68">MERGED UPSTREAM</text>
-    <text class="val" x="698" y="68" text-anchor="end" style="animation-delay:0.7s">41 merged / 54 opened</text>
-    <rect class="track" x="22" y="77" width="676" height="8" rx="4"/>
-    <rect class="fill"  x="22" y="77" width="513" height="8" rx="4"
-          style="animation-delay:0.2s"/>
-    <g clip-path="url(#clip0)">
-      <rect class="gleam g0" x="22" y="77" width="90" height="8"
-            fill="url(#gleamGrad)" style="animation-delay:0.2s"/>
-    </g>
+  <defs><pattern id="off0" x="28" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#121834"/></pattern><pattern id="on0" x="28" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#7c8cff"/></pattern><pattern id="hot0" x="28" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#ffffff"/></pattern><clipPath id="bar0"><rect class="grow0" x="28" y="144" width="198" height="6"/></clipPath><pattern id="off1" x="339" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#121834"/></pattern><pattern id="on1" x="339" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#7c8cff"/></pattern><pattern id="hot1" x="339" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#ffffff"/></pattern><clipPath id="bar1"><rect class="grow1" x="339" y="144" width="204" height="6"/></clipPath><pattern id="off2" x="651" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#121834"/></pattern><pattern id="on2" x="651" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#7c8cff"/></pattern><pattern id="hot2" x="651" y="144" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#ffffff"/></pattern><clipPath id="bar2"><rect class="grow2" x="651" y="144" width="264" height="6"/></clipPath>
+    <pattern id="tex" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="1.5" height="1.5" fill="#121834"/></pattern>
+    <pattern id="rule" width="4" height="1" patternUnits="userSpaceOnUse"><rect width="2" height="1" fill="#252c5c"/></pattern>
+    <linearGradient id="hg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="shine" maskUnits="userSpaceOnUse" x="0" y="0" width="990" height="236"><rect class="band" x="0" y="0" width="160" height="236" fill="url(#hg)"/></mask>
+    <clipPath id="card"><rect width="990" height="236" rx="10"/></clipPath></defs>
+  <g clip-path="url(#card)">
+    <rect width="990" height="236" fill="#080b1c"/>
+    <rect width="990" height="236" fill="url(#tex)"/>
+        <path d="M28 26h3v3h-3zM44 26h3v3h-3zM28 30h3v3h-3zM44 30h3v3h-3zM28 34h3v3h-3zM44 34h3v3h-3zM28 38h3v3h-3zM44 38h3v3h-3zM28 42h3v3h-3zM44 42h3v3h-3zM28 46h3v3h-3zM44 46h3v3h-3zM32 50h3v3h-3zM36 50h3v3h-3zM40 50h3v3h-3zM52 26h3v3h-3zM56 26h3v3h-3zM60 26h3v3h-3zM64 26h3v3h-3zM52 30h3v3h-3zM68 30h3v3h-3zM52 34h3v3h-3zM68 34h3v3h-3zM52 38h3v3h-3zM56 38h3v3h-3zM60 38h3v3h-3zM64 38h3v3h-3zM52 42h3v3h-3zM52 46h3v3h-3zM52 50h3v3h-3zM80 26h3v3h-3zM84 26h3v3h-3zM88 26h3v3h-3zM92 26h3v3h-3zM76 30h3v3h-3zM76 34h3v3h-3zM80 38h3v3h-3zM84 38h3v3h-3zM88 38h3v3h-3zM92 42h3v3h-3zM92 46h3v3h-3zM76 50h3v3h-3zM80 50h3v3h-3zM84 50h3v3h-3zM88 50h3v3h-3zM100 26h3v3h-3zM104 26h3v3h-3zM108 26h3v3h-3zM112 26h3v3h-3zM116 26h3v3h-3zM108 30h3v3h-3zM108 34h3v3h-3zM108 38h3v3h-3zM108 42h3v3h-3zM108 46h3v3h-3zM108 50h3v3h-3zM124 26h3v3h-3zM128 26h3v3h-3zM132 26h3v3h-3zM136 26h3v3h-3zM124 30h3v3h-3zM140 30h3v3h-3zM124 34h3v3h-3zM140 34h3v3h-3zM124 38h3v3h-3zM128 38h3v3h-3zM132 38h3v3h-3zM136 38h3v3h-3zM124 42h3v3h-3zM132 42h3v3h-3zM124 46h3v3h-3zM136 46h3v3h-3zM124 50h3v3h-3zM140 50h3v3h-3zM148 26h3v3h-3zM152 26h3v3h-3zM156 26h3v3h-3zM160 26h3v3h-3zM164 26h3v3h-3zM148 30h3v3h-3zM148 34h3v3h-3zM148 38h3v3h-3zM152 38h3v3h-3zM156 38h3v3h-3zM160 38h3v3h-3zM148 42h3v3h-3zM148 46h3v3h-3zM148 50h3v3h-3zM152 50h3v3h-3zM156 50h3v3h-3zM160 50h3v3h-3zM164 50h3v3h-3zM176 26h3v3h-3zM180 26h3v3h-3zM184 26h3v3h-3zM172 30h3v3h-3zM188 30h3v3h-3zM172 34h3v3h-3zM188 34h3v3h-3zM172 38h3v3h-3zM176 38h3v3h-3zM180 38h3v3h-3zM184 38h3v3h-3zM188 38h3v3h-3zM172 42h3v3h-3zM188 42h3v3h-3zM172 46h3v3h-3zM188 46h3v3h-3zM172 50h3v3h-3zM188 50h3v3h-3zM196 26h3v3h-3zM212 26h3v3h-3zM196 30h3v3h-3zM200 30h3v3h-3zM208 30h3v3h-3zM212 30h3v3h-3zM196 34h3v3h-3zM204 34h3v3h-3zM212 34h3v3h-3zM196 38h3v3h-3zM204 38h3v3h-3zM212 38h3v3h-3zM196 42h3v3h-3zM212 42h3v3h-3zM196 46h3v3h-3zM212 46h3v3h-3zM196 50h3v3h-3zM212 50h3v3h-3z" fill="#e2e6ff"/>
+    <text class="t" x="232" y="52" fill="#8a93c8">open source, merged into other people's projects</text>
+    <rect class="live" x="830" y="44" width="6" height="6" fill="#ec6e6e"/><text class="t" x="962" y="51" text-anchor="end" fill="#8a93c8">updated 01 Dec 2026</text>
+    <rect x="28" y="70" width="934" height="1" fill="url(#rule)"/>
+    <path d="M46 90h5v5h-5zM40 96h5v5h-5zM46 96h5v5h-5zM34 102h5v5h-5zM46 102h5v5h-5zM28 108h5v5h-5zM46 108h5v5h-5zM28 114h5v5h-5zM34 114h5v5h-5zM40 114h5v5h-5zM46 114h5v5h-5zM52 114h5v5h-5zM46 120h5v5h-5zM46 126h5v5h-5zM76 90h5v5h-5zM70 96h5v5h-5zM76 96h5v5h-5zM76 102h5v5h-5zM76 108h5v5h-5zM76 114h5v5h-5zM76 120h5v5h-5zM70 126h5v5h-5zM76 126h5v5h-5zM82 126h5v5h-5z" fill="#e2e6ff"/>
+    <text class="l" x="108" y="104" fill="#7c8cff">PRS MERGED</text><text class="t" x="108" y="122" fill="#8a93c8">of 54 opened</text>
+    <rect x="28" y="144" width="264" height="6" fill="url(#off0)"/>
+    <g clip-path="url(#bar0)"><rect x="28" y="144" width="198" height="6" fill="url(#on0)"/><rect x="28" y="144" width="198" height="6" fill="url(#hot0)" mask="url(#shine)"/></g>
+    <path d="M351 90h5v5h-5zM345 96h5v5h-5zM351 96h5v5h-5zM351 102h5v5h-5zM351 108h5v5h-5zM351 114h5v5h-5zM351 120h5v5h-5zM345 126h5v5h-5zM351 126h5v5h-5zM357 126h5v5h-5zM375 90h5v5h-5zM381 90h5v5h-5zM387 90h5v5h-5zM393 90h5v5h-5zM399 90h5v5h-5zM399 96h5v5h-5zM393 102h5v5h-5zM387 108h5v5h-5zM381 114h5v5h-5zM381 120h5v5h-5zM381 126h5v5h-5z" fill="#e2e6ff"/>
+    <text class="l" x="419" y="104" fill="#7c8cff">ISSUES CLOSED</text><text class="t" x="419" y="122" fill="#8a93c8">of 22 filed</text>
+    <rect x="339" y="144" width="264" height="6" fill="url(#off1)"/>
+    <g clip-path="url(#bar1)"><rect x="339" y="144" width="204" height="6" fill="url(#on1)"/><rect x="339" y="144" width="204" height="6" fill="url(#hot1)" mask="url(#shine)"/></g>
+    <path d="M669 90h5v5h-5zM663 96h5v5h-5zM669 96h5v5h-5zM657 102h5v5h-5zM669 102h5v5h-5zM651 108h5v5h-5zM669 108h5v5h-5zM651 114h5v5h-5zM657 114h5v5h-5zM663 114h5v5h-5zM669 114h5v5h-5zM675 114h5v5h-5zM669 120h5v5h-5zM669 126h5v5h-5z" fill="#e2e6ff"/>
+    <text class="l" x="695" y="104" fill="#e2e6ff">PROJECTS</text><text class="t" x="695" y="122" fill="#8a93c8">landed upstream</text>
+    <rect x="651" y="144" width="264" height="6" fill="url(#off2)"/>
+    <g clip-path="url(#bar2)"><rect x="651" y="144" width="5" height="5" fill="#7c8cff"/><rect x="657" y="144" width="5" height="5" fill="#7c8cff"/><rect x="663" y="144" width="5" height="5" fill="#7c8cff"/><rect x="669" y="144" width="5" height="5" fill="#7c8cff"/><rect x="675" y="144" width="5" height="5" fill="#7c8cff"/><rect x="681" y="144" width="5" height="5" fill="#7c8cff"/><rect x="687" y="144" width="5" height="5" fill="#7c8cff"/><rect x="693" y="144" width="5" height="5" fill="#7c8cff"/><rect x="699" y="144" width="5" height="5" fill="#7c8cff"/><rect x="705" y="144" width="5" height="5" fill="#7c8cff"/><rect x="711" y="144" width="5" height="5" fill="#7c8cff"/><rect x="717" y="144" width="5" height="5" fill="#7c8cff"/><rect x="723" y="144" width="5" height="5" fill="#7c8cff"/><rect x="729" y="144" width="5" height="5" fill="#7c8cff"/><rect x="735" y="144" width="5" height="5" fill="#7c8cff"/><rect x="741" y="144" width="5" height="5" fill="#7c8cff"/><rect x="747" y="144" width="5" height="5" fill="#7c8cff"/><rect x="753" y="144" width="5" height="5" fill="#7c8cff"/><rect x="759" y="144" width="5" height="5" fill="#7c8cff"/><rect x="765" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="771" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="777" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="783" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="789" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="795" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="801" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="807" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="813" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="819" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="825" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="831" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="837" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="843" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="849" y="144" width="5" height="5" fill="#ec6e6e"/><rect x="855" y="144" width="5" height="5" fill="#9fd2be"/><rect x="861" y="144" width="5" height="5" fill="#9fd2be"/><rect x="867" y="144" width="5" height="5" fill="#9fd2be"/><rect x="873" y="144" width="5" height="5" fill="#9fd2be"/><rect x="879" y="144" width="5" height="5" fill="#9fd2be"/><rect x="885" y="144" width="5" height="5" fill="#9fd2be"/><rect x="891" y="144" width="5" height="5" fill="#9fd2be"/><rect x="897" y="144" width="5" height="5" fill="#9fd2be"/><rect x="903" y="144" width="5" height="5" fill="#9fd2be"/><rect x="909" y="144" width="5" height="5" fill="#ecace8"/><rect x="651" y="144" width="264" height="6" fill="url(#hot2)" mask="url(#shine)"/></g>
+    <text class="t" x="28" y="188" fill="#8a93c8">every merged PR, one dot each</text>
+    <g><rect class="pr" x="218.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:0.900s"/><rect class="pr" x="230.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:0.925s"/><rect class="pr" x="242.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:0.950s"/><rect class="pr" x="254.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:0.975s"/><rect class="pr" x="266.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.000s"/><rect class="pr" x="278.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.025s"/><rect class="pr" x="290.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.050s"/><rect class="pr" x="302.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.075s"/><rect class="pr" x="314.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.100s"/><rect class="pr" x="326.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.125s"/><rect class="pr" x="338.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.150s"/><rect class="pr" x="350.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.175s"/><rect class="pr" x="362.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.200s"/><rect class="pr" x="374.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.225s"/><rect class="pr" x="386.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.250s"/><rect class="pr" x="398.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.275s"/><rect class="pr" x="410.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.300s"/><rect class="pr" x="422.0" y="179" width="10.0" height="10.0" fill="#7c8cff" style="animation-delay:1.325s"/><rect class="pr" x="434.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.350s"/><rect class="pr" x="446.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.375s"/><rect class="pr" x="458.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.400s"/><rect class="pr" x="470.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.425s"/><rect class="pr" x="482.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.450s"/><rect class="pr" x="494.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.475s"/><rect class="pr" x="506.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.500s"/><rect class="pr" x="518.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.525s"/><rect class="pr" x="530.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.550s"/><rect class="pr" x="542.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.575s"/><rect class="pr" x="554.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.600s"/><rect class="pr" x="566.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.625s"/><rect class="pr" x="578.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.650s"/><rect class="pr" x="590.0" y="179" width="10.0" height="10.0" fill="#ec6e6e" style="animation-delay:1.675s"/><rect class="pr" x="602.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.700s"/><rect class="pr" x="614.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.725s"/><rect class="pr" x="626.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.750s"/><rect class="pr" x="638.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.775s"/><rect class="pr" x="650.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.800s"/><rect class="pr" x="662.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.825s"/><rect class="pr" x="674.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.850s"/><rect class="pr" x="686.0" y="179" width="10.0" height="10.0" fill="#9fd2be" style="animation-delay:1.875s"/><rect class="pr" x="698.0" y="179" width="10.0" height="10.0" fill="#ecace8" style="animation-delay:1.900s"/></g>
+    <g mask="url(#shine)" fill="#fff" opacity=".7"><rect x="218.0" y="179" width="10.0" height="10.0"/><rect x="230.0" y="179" width="10.0" height="10.0"/><rect x="242.0" y="179" width="10.0" height="10.0"/><rect x="254.0" y="179" width="10.0" height="10.0"/><rect x="266.0" y="179" width="10.0" height="10.0"/><rect x="278.0" y="179" width="10.0" height="10.0"/><rect x="290.0" y="179" width="10.0" height="10.0"/><rect x="302.0" y="179" width="10.0" height="10.0"/><rect x="314.0" y="179" width="10.0" height="10.0"/><rect x="326.0" y="179" width="10.0" height="10.0"/><rect x="338.0" y="179" width="10.0" height="10.0"/><rect x="350.0" y="179" width="10.0" height="10.0"/><rect x="362.0" y="179" width="10.0" height="10.0"/><rect x="374.0" y="179" width="10.0" height="10.0"/><rect x="386.0" y="179" width="10.0" height="10.0"/><rect x="398.0" y="179" width="10.0" height="10.0"/><rect x="410.0" y="179" width="10.0" height="10.0"/><rect x="422.0" y="179" width="10.0" height="10.0"/><rect x="434.0" y="179" width="10.0" height="10.0"/><rect x="446.0" y="179" width="10.0" height="10.0"/><rect x="458.0" y="179" width="10.0" height="10.0"/><rect x="470.0" y="179" width="10.0" height="10.0"/><rect x="482.0" y="179" width="10.0" height="10.0"/><rect x="494.0" y="179" width="10.0" height="10.0"/><rect x="506.0" y="179" width="10.0" height="10.0"/><rect x="518.0" y="179" width="10.0" height="10.0"/><rect x="530.0" y="179" width="10.0" height="10.0"/><rect x="542.0" y="179" width="10.0" height="10.0"/><rect x="554.0" y="179" width="10.0" height="10.0"/><rect x="566.0" y="179" width="10.0" height="10.0"/><rect x="578.0" y="179" width="10.0" height="10.0"/><rect x="590.0" y="179" width="10.0" height="10.0"/><rect x="602.0" y="179" width="10.0" height="10.0"/><rect x="614.0" y="179" width="10.0" height="10.0"/><rect x="626.0" y="179" width="10.0" height="10.0"/><rect x="638.0" y="179" width="10.0" height="10.0"/><rect x="650.0" y="179" width="10.0" height="10.0"/><rect x="662.0" y="179" width="10.0" height="10.0"/><rect x="674.0" y="179" width="10.0" height="10.0"/><rect x="686.0" y="179" width="10.0" height="10.0"/><rect x="698.0" y="179" width="10.0" height="10.0"/></g>
+    <rect x="218" y="209" width="5" height="5" fill="#7c8cff"/><text class="t" x="229" y="215" fill="#e2e6ff">Presently-Campus <tspan fill="#8a93c8">18</tspan></text>
+    <rect x="369.6" y="209" width="5" height="5" fill="#ec6e6e"/><text class="t" x="380.6" y="215" fill="#e2e6ff">kthena <tspan fill="#8a93c8">14</tspan></text>
+    <rect x="457.20000000000005" y="209" width="5" height="5" fill="#9fd2be"/><text class="t" x="468.20000000000005" y="215" fill="#e2e6ff">openfoodfacts-explorer <tspan fill="#8a93c8">8</tspan></text>
+    <rect x="640.8000000000001" y="209" width="5" height="5" fill="#ecace8"/><text class="t" x="651.8000000000001" y="215" fill="#e2e6ff">headlamp <tspan fill="#8a93c8">1</tspan></text>
+    <rect class="scan" x="0" y="0" width="990" height="1" fill="url(#rule)" opacity=".7"/>
   </g>
-  <g>
-    <text class="lbl" x="22" y="110">ISSUES RESOLVED</text>
-    <text class="val" x="698" y="110" text-anchor="end" style="animation-delay:0.88s">17 closed / 22 filed</text>
-    <rect class="track" x="22" y="119" width="676" height="8" rx="4"/>
-    <rect class="fill"  x="22" y="119" width="522" height="8" rx="4"
-          style="animation-delay:0.38s"/>
-    <g clip-path="url(#clip1)">
-      <rect class="gleam g1" x="22" y="119" width="90" height="8"
-            fill="url(#gleamGrad)" style="animation-delay:0.38s"/>
-    </g>
-  </g>
-  <g>
-    <text class="lbl" x="22" y="152">REPOS LANDED IN</text>
-    <text class="val" x="698" y="152" text-anchor="end" style="animation-delay:1.06s">2 upstream projects</text>
-    <rect class="track" x="22" y="161" width="676" height="8" rx="4"/>
-    <rect class="fill"  x="22" y="161" width="676" height="8" rx="4"
-          style="animation-delay:0.56s"/>
-    <g clip-path="url(#clip2)">
-      <rect class="gleam g2" x="22" y="161" width="90" height="8"
-            fill="url(#gleamGrad)" style="animation-delay:0.56s"/>
-    </g>
-  </g>
-
-    <g class="chip" style="animation-delay:1.05s">
-      <rect class="chipbg" x="22" y="180" width="136" height="21" rx="10.5"/>
-      <text class="chiptx" x="33" y="195">Presently-Campus <tspan class="chipn">18</tspan></text>
-    </g>
-    <g class="chip" style="animation-delay:1.17s">
-      <rect class="chipbg" x="166" y="180" width="76" height="21" rx="10.5"/>
-      <text class="chiptx" x="177" y="195">kthena <tspan class="chipn">12</tspan></text>
-    </g>
-  <text class="foot" x="698" y="195" text-anchor="end">updated 30 Nov 2026</text>
+  <rect x=".5" y=".5" width="989" height="235" rx="10" fill="none" stroke="#ffffff" stroke-opacity=".08"/>
 </svg>

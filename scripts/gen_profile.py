@@ -1237,14 +1237,52 @@ def neofetch():
 
 # ---------------------------------------------------------------- buttons and headings
 
-def button(label):
-    w = round(len(label) * 7.4 + 54)
-    h = 34
-    return svg(w, h, label, f"""
-  <rect x=".75" y=".75" width="{w - 1.5}" height="{h - 1.5}" rx="6" fill="{PANEL}" stroke="#3a3e55" stroke-width="1.5"/>
-  <text class="m" x="16" y="21.5" font-size="12" fill="{DIM}">[</text>
-  <text class="m" x="{w / 2}" y="21.5" text-anchor="middle" font-size="12" fill="{FG}">{esc(label)}</text>
-  <text class="m" x="{w - 16}" y="21.5" text-anchor="end" font-size="12" fill="{DIM}">]</text>""")
+ICONS = {
+    "portfolio": ["0001000", "0011100", "1111111", "0111110", "0011100", "0110110", "1100011"],
+    "linkedin": ["1111111", "1011111", "1111111", "1010001", "1010101", "1010101", "1111111"],
+    "itch.io": ["0111110", "1101011", "1000101", "1101011", "1111111", "1100011", "1000001"],
+    "email": ["1111111", "1100011", "1010101", "1001001", "1000001", "1000001", "1111111"],
+}
+INKS = {"portfolio": (236, 172, 232), "linkedin": (140, 156, 255), "itch.io": (236, 110, 110), "email": (159, 210, 190)}
+
+
+def button(label, i=0):
+    """A pixel button: LED dot lettering, a pixel icon, notched corners, and a
+    shine that crosses each button in turn along the row."""
+    import dotfont
+    ink = INKS[label]
+    GROUND, TEXT = (8, 11, 28), (226, 230, 255)
+    C = 3
+    txt = label.upper()
+    tw = dotfont.width(txt, C)
+    TOP = 16                      # air above the button, so it sits clear of the hero
+    bh = 40
+    w = 16 + 7 * 2 + 12 + tw + 18
+    h = TOP + bh + 2
+    n = 4
+    x0, y0, x1, y1 = 1, TOP, w - 1, TOP + bh
+    box = (f"M{x0 + n} {y0}H{x1 - n}V{y0 + n}H{x1}V{y1 - n}H{x1 - n}V{y1}H{x0 + n}V{y1 - n}H{x0}V{y0 + n}H{x0 + n}Z")
+    ty = TOP + (bh - 7 * C) / 2 + .5
+    css = f"""
+    .sh {{ animation: sh 6s cubic-bezier(.45,0,.55,1) infinite; animation-delay: {i * .22:.2f}s }}
+    @keyframes sh {{ 0% {{ transform: translateX(-60px) skewX(-20deg) }} 22%, 100% {{ transform: translateX({w + 40}px) skewX(-20deg) }} }}
+    .ic {{ animation: ic 6s steps(1) infinite; animation-delay: {i * .22:.2f}s }}
+    @keyframes ic {{ 0%, 8% {{ opacity: 1 }} 9% {{ opacity: .35 }} 11%, 100% {{ opacity: 1 }} }}
+    """
+    defs = f"""<clipPath id="bx"><path d="{box}"/></clipPath>
+    <pattern id="dz" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="{hex_(ink)}"/></pattern>
+    <pattern id="dz2" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="{hex_(ink)}"/></pattern>"""
+    body = f"""
+  <path d="{box}" fill="{hex_(GROUND)}"/>
+  <g clip-path="url(#bx)">
+    <rect x="0" y="{y1 - 11}" width="{w}" height="6" fill="url(#dz)" opacity=".35"/>
+    <rect x="0" y="{y1 - 5}" width="{w}" height="5" fill="url(#dz2)" opacity=".4"/>
+    <rect class="sh" x="0" y="{TOP}" width="18" height="{bh}" fill="#fff" opacity=".1"/>
+  </g>
+  <path d="{box}" fill="none" stroke="{hex_(ink)}" stroke-width="1.5" stroke-opacity=".8"/>
+  <path class="ic" d="{dotfont.bitmap(ICONS[label], 16, TOP + (bh - 14) / 2, 2, 2)}" fill="{hex_(ink)}"/>
+  <path d="{dotfont.dots(txt, 16 + 14 + 12, ty, C, 2)}" fill="{hex_(TEXT)}"/>"""
+    return svg(w, h, label, body, css, defs)
 
 
 def heading(num, title):
@@ -1279,9 +1317,9 @@ def main():
         "card-realindex.svg": card_realindex(),
         "card-stack.svg": neofetch(),
         "btn-portfolio.svg": button("portfolio"),
-        "btn-linkedin.svg": button("linkedin"),
-        "btn-itch.svg": button("itch.io"),
-        "btn-email.svg": button("email"),
+        "btn-linkedin.svg": button("linkedin", 1),
+        "btn-itch.svg": button("itch.io", 2),
+        "btn-email.svg": button("email", 3),
         "h-tools.svg": heading("01", "things i make"),
         "h-blender.svg": heading("02", "blender extensions"),
         "h-oss.svg": heading("03", "open source"),

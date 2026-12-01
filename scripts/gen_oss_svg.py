@@ -6,17 +6,26 @@ Runs in GitHub Actions on a schedule. Because the SVG is committed to this
 repo and served from raw.githubusercontent.com, it can never fail to render
 the way a third-party stats service can.
 
+The card is drawn in the same dot-matrix grain as the project cards: a 5x7
+dot font for the numbers, bars made of square cells, and one dot for every
+merged pull request, coloured by the project it landed in. Standard library
+only, so the workflow installs nothing.
+
 Usage:  python scripts/gen_oss_svg.py
-Env:    GITHUB_TOKEN (optional but recommended — raises the API rate limit)
+Env:    GITHUB_TOKEN (optional but recommended, raises the API rate limit)
         GH_USER      (defaults to nabrahma)
 """
 
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dotfont  # noqa: E402
 
 USER = os.environ.get("GH_USER", "nabrahma")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
@@ -24,9 +33,10 @@ OUT = "assets/oss.svg"
 
 API = "https://api.github.com/search/issues?q="
 
-W, H = 720, 214
-PAD = 22
-BAR_W = W - PAD * 2
+MONO = 'ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, monospace'
+GROUND, DIMMER, DIM = "#080b1c", "#121834", "#252c5c"
+TEXT, SOFT = "#e2e6ff", "#8a93c8"
+INKS = ["#7c8cff", "#ec6e6e", "#9fd2be", "#ecace8", "#d8c08a"]   # one per project, busiest first
 
 
 def query(q, retries=4):
@@ -60,21 +70,28 @@ def esc(s):
 
 
 def collect():
-    merged = query(f"author:{USER}+is:pr+is:merged")
-    opened = query(f"author:{USER}+is:pr")
+    # every merged PR, not just the first page, so the per-project counts add up
+    items, page = [], 1
+    while True:
+        res = query(f"author:{USER}+is:pr+is:merged&per_page=100&page={page}")
+        items += res["items"]
+        if len(items) >= res["total_count"] or not res["items"] or page >= 10:
+            break
+        page += 1
+        time.sleep(2)
+    opened = query(f"author:{USER}+is:pr&per_page=1")
     time.sleep(2)
-    issues = query(f"author:{USER}+is:issue")
-    closed = query(f"author:{USER}+is:issue+is:closed")
+    issues = query(f"author:{USER}+is:issue&per_page=1")
+    closed = query(f"author:{USER}+is:issue+is:closed&per_page=1")
 
-    # merged PRs per upstream repo, busiest first
     per_repo = {}
-    for i in merged["items"]:
+    for i in items:
         name = i["repository_url"].split("/repos/")[1]
         per_repo[name] = per_repo.get(name, 0) + 1
     ranked = sorted(per_repo.items(), key=lambda kv: (-kv[1], kv[0]))
 
     return {
-        "merged": merged["total_count"],
+        "merged": res["total_count"],
         "opened": opened["total_count"],
         "issues": issues["total_count"],
         "issues_closed": closed["total_count"],
@@ -82,148 +99,127 @@ def collect():
     }
 
 
-def row(idx, label, note, pct, y):
-    """A labelled track, a fill that grows on load, and a highlight that keeps
-    travelling along the filled portion so the card never looks frozen."""
-    fill_w = max(3, round(BAR_W * pct / 100))
-    delay = round(0.18 * idx + 0.2, 2)
-    return f"""  <g>
-    <text class="lbl" x="{PAD}" y="{y}">{esc(label)}</text>
-    <text class="val" x="{W - PAD}" y="{y}" text-anchor="end" style="animation-delay:{delay + 0.5}s">{esc(note)}</text>
-    <rect class="track" x="{PAD}" y="{y + 9}" width="{BAR_W}" height="8" rx="4"/>
-    <rect class="fill"  x="{PAD}" y="{y + 9}" width="{fill_w}" height="8" rx="4"
-          style="animation-delay:{delay}s"/>
-    <g clip-path="url(#clip{idx})">
-      <rect class="gleam g{idx}" x="{PAD}" y="{y + 9}" width="90" height="8"
-            fill="url(#gleamGrad)" style="animation-delay:{delay}s"/>
-    </g>
-  </g>"""
-
-
-def gleam_keyframes(idx, pct):
-    """The highlight is clipped to the filled portion, so it has to travel
-    exactly that far — a shared distance would leave short bars looking dead."""
-    fill_w = max(3, round(BAR_W * pct / 100))
-    return (f"    @keyframes gleam{idx} {{\n"
-            f"      0%       {{ transform: translateX(-100px); opacity: 0 }}\n"
-            f"      14%      {{ opacity: .95 }}\n"
-            f"      66%      {{ opacity: .95 }}\n"
-            f"      78%,100% {{ transform: translateX({fill_w}px); opacity: 0 }}\n"
-            f"    }}")
-
-
-def clip(idx, pct, y):
-    fill_w = max(3, round(BAR_W * pct / 100))
-    return (f'    <clipPath id="clip{idx}">'
-            f'<rect x="{PAD}" y="{y + 9}" width="{fill_w}" height="8" rx="4"/></clipPath>')
-
-
 def build(d):
-    rows = [
-        ("MERGED UPSTREAM", d["merged"] / max(d["opened"], 1) * 100,
-         f'{d["merged"]} merged / {d["opened"]} opened'),
-        ("ISSUES RESOLVED", d["issues_closed"] / max(d["issues"], 1) * 100,
-         f'{d["issues_closed"]} closed / {d["issues"]} filed'),
-        ("REPOS LANDED IN", 100, f'{len(d["repos"])} upstream projects'),
-    ]
-
-    body, clips, gleams = [], [], []
-    y = 68
-    for idx, (label, pct, note) in enumerate(rows):
-        clips.append(clip(idx, pct, y))
-        gleams.append(gleam_keyframes(idx, pct))
-        body.append(row(idx, label, note, pct, y))
-        y += 42
-
-    # repo chips, sized to the monospace advance so they never clip their text
-    chips, x = [], PAD
-    for i, (full, n) in enumerate(d["repos"][:4]):
-        name = full.split("/")[-1]
-        text = f"{name} {n}"
-        w = round(len(text) * 6.0) + 22
-        chips.append(
-            f'    <g class="chip" style="animation-delay:{round(1.05 + i * 0.12, 2)}s">\n'
-            f'      <rect class="chipbg" x="{x}" y="{H - 34}" width="{w}" height="21" rx="10.5"/>\n'
-            f'      <text class="chiptx" x="{x + 11}" y="{H - 19}">{esc(name)} '
-            f'<tspan class="chipn">{n}</tspan></text>\n'
-            f'    </g>'
-        )
-        x += w + 8
-
+    W, H, PAD = 990, 236, 28
+    repos = d["repos"]
+    total = sum(n for _, n in repos)
     stamp = datetime.now(timezone.utc).strftime("%d %b %Y")
-    total = sum(n for _, n in d["repos"])
+    css, defs, body = [], [], []
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}"
-     viewBox="0 0 {W} {H}" role="img" aria-label="open source contribution stats: {d['merged']} pull requests merged into {len(d['repos'])} upstream projects">
+    # title, in dots
+    body.append(f'<path d="{dotfont.dots("UPSTREAM", PAD, 26, 4, 3)}" fill="{TEXT}"/>')
+    tw = dotfont.width("UPSTREAM", 4)
+    body.append(f'<text class="t" x="{PAD + tw + 16}" y="52" fill="{SOFT}">open source, merged into other people\'s projects</text>')
+    body.append(f'<rect class="live" x="{W - PAD - 132}" y="44" width="6" height="6" fill="{INKS[1]}"/>'
+                f'<text class="t" x="{W - PAD}" y="51" text-anchor="end" fill="{SOFT}">updated {esc(stamp)}</text>')
+    body.append(f'<rect x="{PAD}" y="70" width="{W - 2 * PAD}" height="1" fill="url(#rule)"/>')
+
+    # three stats: a big dotted number, what it counts, and a bar of cells
+    cw = (W - 2 * PAD) / 3
+    stats = [
+        (d["merged"], "PRS MERGED", f'of {d["opened"]} opened', d["merged"] / max(d["opened"], 1)),
+        (d["issues_closed"], "ISSUES CLOSED", f'of {d["issues"]} filed', d["issues_closed"] / max(d["issues"], 1)),
+        (len(repos), "PROJECTS", "landed upstream", None),
+    ]
+    CELL, NC = 6, 44
+    by = 144
+
+    def grow(k, n, x):
+        """The filled cells arrive one at a time, like a counter catching up."""
+        defs.append(f'<clipPath id="bar{k}"><rect class="grow{k}" x="{x}" y="{by}" width="{n * CELL}" height="{CELL}"/></clipPath>')
+        css.append(f".grow{k} {{ animation: grow{k} 1.4s steps({n}, end) {0.3 + k * 0.25:.2f}s backwards }}"
+                   f"@keyframes grow{k} {{ from {{ transform: translateX(-{n * CELL}px) }} to {{ transform: translateX(0) }} }}")
+
+    for k, (num, label, sub, ratio) in enumerate(stats):
+        x = round(PAD + k * cw)
+        s = str(num)
+        body.append(f'<path d="{dotfont.dots(s, x, 90, 6, 5)}" fill="{TEXT}"/>')
+        nx = x + dotfont.width(s, 6) + 14
+        body.append(f'<text class="l" x="{nx}" y="104" fill="{INKS[0] if k < 2 else TEXT}">{label}</text>'
+                    f'<text class="t" x="{nx}" y="122" fill="{SOFT}">{esc(sub)}</text>')
+        for pid, col in ((f"off{k}", DIMMER), (f"on{k}", INKS[0]), (f"hot{k}", "#ffffff")):
+            defs.append(f'<pattern id="{pid}" x="{x}" y="{by}" width="{CELL}" height="{CELL}" patternUnits="userSpaceOnUse">'
+                        f'<rect width="{CELL - 1}" height="{CELL - 1}" fill="{col}"/></pattern>')
+        body.append(f'<rect x="{x}" y="{by}" width="{NC * CELL}" height="{CELL}" fill="url(#off{k})"/>')
+        if ratio is not None:
+            on = max(1, round(ratio * NC))
+            grow(k, on, x)
+            body.append(f'<g clip-path="url(#bar{k})"><rect x="{x}" y="{by}" width="{on * CELL}" height="{CELL}" fill="url(#on{k})"/>'
+                        f'<rect x="{x}" y="{by}" width="{on * CELL}" height="{CELL}" fill="url(#hot{k})" mask="url(#shine)"/></g>')
+        else:
+            # every cell given to a project, in proportion to what landed there
+            share = [n / max(total, 1) * NC for _, n in repos]
+            cells = [int(v) for v in share]
+            for j in sorted(range(len(repos)), key=lambda j: share[j] - cells[j], reverse=True)[:NC - sum(cells)]:
+                cells[j] += 1
+            rects, c = [], 0
+            for j, n in enumerate(cells):
+                for _ in range(n):
+                    rects.append(f'<rect x="{x + c * CELL}" y="{by}" width="{CELL - 1}" height="{CELL - 1}" fill="{INKS[j % len(INKS)]}"/>')
+                    c += 1
+            grow(k, NC, x)
+            body.append(f'<g clip-path="url(#bar{k})">{"".join(rects)}'
+                        f'<rect x="{x}" y="{by}" width="{NC * CELL}" height="{CELL}" fill="url(#hot{k})" mask="url(#shine)"/></g>')
+
+    # one dot for every merged PR, in the ink of the project it landed in
+    body.append(f'<text class="t" x="{PAD}" y="188" fill="{SOFT}">every merged PR, one dot each</text>')
+    pc = min(12, (W - 2 * PAD - 190) / max(total, 1))
+    sx = PAD + 190
+    dots, hot = [], []
+    i = 0
+    for j, (_, n) in enumerate(repos):
+        for _ in range(n):
+            x = f'x="{sx + i * pc:.1f}" y="179" width="{pc - 2:.1f}" height="{pc - 2:.1f}"'
+            dots.append(f'<rect class="pr" {x} fill="{INKS[j % len(INKS)]}" style="animation-delay:{0.9 + i * 0.025:.3f}s"/>')
+            hot.append(f'<rect {x}/>')
+            i += 1
+    body.append(f'<g>{"".join(dots)}</g>')
+    body.append(f'<g mask="url(#shine)" fill="#fff" opacity=".7">{"".join(hot)}</g>')
+    # the legend: which ink is which project
+    lx = sx
+    for j, (full, n) in enumerate(repos):
+        name = full.split("/")[-1]
+        step = len(f"{name} {n}") * 6.4 + 30
+        if lx + step > W - PAD:
+            break
+        body.append(f'<rect x="{lx}" y="{H - 27}" width="{CELL - 1}" height="{CELL - 1}" fill="{INKS[j % len(INKS)]}"/>'
+                    f'<text class="t" x="{lx + 11}" y="{H - 21}" fill="{TEXT}">{esc(name)} <tspan fill="{SOFT}">{n}</tspan></text>')
+        lx += step
+
+    defs.append(f"""
+    <pattern id="tex" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="1.5" height="1.5" fill="{DIMMER}"/></pattern>
+    <pattern id="rule" width="4" height="1" patternUnits="userSpaceOnUse"><rect width="2" height="1" fill="{DIM}"/></pattern>
+    <linearGradient id="hg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="shine" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}"><rect class="band" x="0" y="0" width="160" height="{H}" fill="url(#hg)"/></mask>
+    <clipPath id="card"><rect width="{W}" height="{H}" rx="10"/></clipPath>""")
+
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img"
+     aria-label="open source: {d['merged']} pull requests merged upstream, of {d['opened']} opened, into {len(repos)} projects; {d['issues_closed']} of {d['issues']} issues closed">
+  <title>open source: {d['merged']} pull requests merged upstream into {len(repos)} projects</title>
   <style>
-    .bg     {{ fill: #0d1117 }}
-    .frame  {{ fill: none; stroke: #30363d; stroke-width: 1 }}
-    .ttl    {{ font: 600 13px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #f0f6fc; letter-spacing: 1.4px }}
-    .hdr    {{ font: 400 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #58a6ff }}
-    .lbl    {{ font: 400 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #8b949e; letter-spacing: 1px }}
-    .val    {{ font: 400 11px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #e6edf3 }}
-    .foot   {{ font: 400 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #6e7681 }}
-    .track  {{ fill: #21262d }}
-    .fill   {{ fill: #58a6ff }}
-    .chipbg {{ fill: #161b22; stroke: #30363d; stroke-width: 1 }}
-    .chiptx {{ font: 400 10px ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; fill: #8b949e }}
-    .chipn  {{ fill: #58a6ff; font-weight: 600 }}
-    .rule   {{ stroke: #21262d; stroke-width: 1 }}
-
-    @media (prefers-color-scheme: light) {{
-      .bg {{ fill: #ffffff }} .frame {{ stroke: #d0d7de }}
-      .ttl {{ fill: #1f2328 }} .hdr {{ fill: #0969da }}
-      .lbl {{ fill: #656d76 }} .val {{ fill: #1f2328 }}
-      .foot {{ fill: #8c959f }} .track {{ fill: #eaeef2 }} .fill {{ fill: #0969da }}
-      .chipbg {{ fill: #f6f8fa; stroke: #d0d7de }}
-      .chiptx {{ fill: #656d76 }} .chipn {{ fill: #0969da }}
-      .rule {{ stroke: #eaeef2 }}
-      .gA, .gC {{ stop-color: #0969da }} .gB {{ stop-color: #218bff }}
-    }}
-
-    /* bars grow once, then a highlight keeps sliding along the filled part */
-    .fill  {{ transform-box: fill-box; transform-origin: left center; transform: scaleX(0);
-             animation: grow 1s cubic-bezier(.2,.85,.25,1) both }}
-    @keyframes grow {{ to {{ transform: scaleX(1) }} }}
-
-    .val   {{ opacity: 0; animation: rise .5s ease-out both }}
-    @keyframes rise {{ from {{ opacity: 0; transform: translateY(4px) }} to {{ opacity: 1; transform: translateY(0) }} }}
-
-    .gleam {{ animation-duration: 3.6s; animation-timing-function: ease-in-out;
-             animation-iteration-count: infinite }}
-    .g0 {{ animation-name: gleam0 }} .g1 {{ animation-name: gleam1 }} .g2 {{ animation-name: gleam2 }}
-{chr(10).join(gleams)}
-
-    .chip  {{ opacity: 0; animation: rise .5s ease-out both }}
-
+    .t {{ font: 400 10.5px {MONO} }}
+    .l {{ font: 700 11px {MONO}; letter-spacing: 1.6px }}
+    .live {{ animation: live 1.2s cubic-bezier(.37,0,.63,1) infinite alternate }}
+    @keyframes live {{ from {{ opacity: .2 }} to {{ opacity: 1 }} }}
+    .band {{ animation: band 5s cubic-bezier(.45,0,.55,1) infinite }}
+    @keyframes band {{ 0% {{ transform: translateX(-200px) }} 60%, 100% {{ transform: translateX({W + 40}px) }} }}
+    .pr {{ animation: pop .35s ease-out backwards }}
+    @keyframes pop {{ from {{ opacity: 0; transform: translateY(-6px) }} }}
+    .scan {{ animation: scan 7s linear infinite }}
+    @keyframes scan {{ from {{ transform: translateY(-4px) }} to {{ transform: translateY({H + 4}px) }} }}
+    {chr(10).join(css)}
     @media (prefers-reduced-motion: reduce) {{
       * {{ animation: none !important }}
-      .fill {{ transform: scaleX(1) }}
-      .val, .chip {{ opacity: 1 }}
-      .gleam {{ opacity: 0 }}
     }}
   </style>
-
-  <defs>
-    <linearGradient id="gleamGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop class="gA" offset="0"   stop-color="#58a6ff" stop-opacity="0"/>
-      <stop class="gB" offset=".5"  stop-color="#c9e2ff" stop-opacity=".85"/>
-      <stop class="gC" offset="1"   stop-color="#58a6ff" stop-opacity="0"/>
-    </linearGradient>
-{chr(10).join(clips)}
-  </defs>
-
-  <rect class="bg" width="{W}" height="{H}" rx="10"/>
-  <rect class="frame" x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="10"/>
-
-  <text class="ttl" x="{PAD}" y="32">OPEN SOURCE</text>
-  <text class="hdr" x="{W - PAD}" y="32" text-anchor="end">{total} merged PRs, all upstream</text>
-  <line class="rule" x1="{PAD}" y1="44" x2="{W - PAD}" y2="44"/>
-
-{chr(10).join(body)}
-
-{chr(10).join(chips)}
-  <text class="foot" x="{W - PAD}" y="{H - 19}" text-anchor="end">updated {stamp}</text>
+  <defs>{"".join(defs)}</defs>
+  <g clip-path="url(#card)">
+    <rect width="{W}" height="{H}" fill="{GROUND}"/>
+    <rect width="{W}" height="{H}" fill="url(#tex)"/>
+    {chr(10).join("    " + b for b in body)}
+    <rect class="scan" x="0" y="0" width="{W}" height="1" fill="url(#rule)" opacity=".7"/>
+  </g>
+  <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="10" fill="none" stroke="#ffffff" stroke-opacity=".08"/>
 </svg>
 """
 
