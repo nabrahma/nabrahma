@@ -825,5 +825,20 @@ def facing_rect(S, cx, cy, z_top, width_units, px_w, px_h):
     return x, y, px_w, px_h * ZK / math.sqrt(2)
 
 
+def check_svg(name, text):
+    """
+    Raise if `text` isn't well-formed XML. Browsers parse an SVG loaded
+    through <img> as strict XML and show nothing at all if it fails.
+    """
+    import xml.etree.ElementTree as ET
+    try:
+        ET.fromstring(text)
+    except ET.ParseError as e:
+        line, col = e.position
+        bad = text.splitlines()[line - 1][max(0, col - 60):col + 40]
+        raise ValueError(f"{name} is not valid XML ({e}): ...{bad}...") from None
+    return text
+
+
 def rng_of(seed):
     return random.Random(seed)

@@ -415,8 +415,9 @@ def main():
         "h-oss.svg": heading("03", "open source"),
     }
     OUT.mkdir(exist_ok=True)
+    import iso
     for name, s in files.items():
-        (OUT / name).write_text(s, encoding="utf-8")
+        (OUT / name).write_text(iso.check_svg(name, s), encoding="utf-8")
         print(f"{name:26s} {len(s.encode()) / 1024:7.1f} KB")
 
 

@@ -320,13 +320,13 @@ def main():
     if "--sample" in sys.argv:
         out = sys.argv[sys.argv.index("--sample") + 1]
         with open(out, "w", encoding="utf-8") as f:
-            f.write(build(SAMPLE))
+            f.write(iso.check_svg(out, build(SAMPLE)))
         print(f"wrote {out} from sample numbers")
         return
     d = collect()
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
-        f.write(build(d))
+        f.write(iso.check_svg(OUT, build(d)))
     print(f"wrote {OUT}: {d['merged']} merged / {d['opened']} opened, "
           f"{d['issues']} issues, {len(d['repos'])} repos")
 

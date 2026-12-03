@@ -298,11 +298,11 @@ GAINS = {"ps2cc": 2.5, "shortcircuit": 4.0, "realworn": 1.15, "realdust": 3.3, "
 
 def card_doc(W, H, S, defs, css, over, label, name, tag, meta, ink, scene_post="", soft="#8f8aa8", gain=4.0,
              rain="", col=None):
-    """A project card: the room pixelated on black, its name and tag in pixel type."""
-    col = (ptext(name.upper(), 18, H - 36, 2, ink)
-           + ptext(tag.upper(), 18, H - 17, 1.25, soft)
-           + ptext(meta, W - 18 - dotfont.width(meta, 1.25), 16, 1.25, soft))
-    return pixel_doc(W, H, CARD_P, label, S, defs, css, scene_post=scene_post, over=over + col, rx=10,
+    """A project card: the scene printed on the page colour, its name and tag in pixel type."""
+    colophon = (ptext(name.upper(), 18, H - 36, 2, ink)
+                + ptext(tag.upper(), 18, H - 17, 1.25, soft)
+                + ptext(meta, W - 18 - dotfont.width(meta, 1.25), 16, 1.25, soft))
+    return pixel_doc(W, H, CARD_P, label, S, defs, css, scene_post=scene_post, over=over + colophon, rx=10,
                      reflect_op=.45, wet_op=.12, ramp=RAMPS[name.lower()], gain=GAINS.get(name.lower(), gain),
                      rain=rain, col=col)
 
@@ -641,11 +641,11 @@ def realworn():
     S.prefix = "w"
     S.line_min = CARD_P
     css, defs, over = [], [], []
-    slab(S, -1, -1, 7.2, 6.6, depth=.7, top="#24222f")
+    slab(S, -1, -1, 7.2, 6.6, depth=.7, top="#4a4458", side="#3a3448")
     S.wet.append([(-1, -1, 0), (7.2, -1, 0), (7.2, 6.6, 0), (-1, 6.6, 0)])
     # the building corner, both faces worn by the same brush
     Bx, By, Bz = 4.6, 3.8, 4.8
-    S.add(box(-1, -1, 0, Bx, By, Bz, "#3a3446", top="#1c1a26", edge=.1))
+    S.add(box(-1, -1, 0, Bx, By, Bz, "#3a3446", top="#3e3850", edge=.1))
     S.add(box(-1, By - .25, Bz, Bx, By, Bz + .3, "#4a4458", top="#5a5468", edge=.12))
     S.add(box(Bx - .25, -1, Bz, Bx, By - .25, Bz + .3, "#4a4458", top="#5a5468", edge=.12))
     S.add(box(.6, .4, Bz, 1.8, 1.5, Bz + .7, "#4a4a58", edge=.12))
