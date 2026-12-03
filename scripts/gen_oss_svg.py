@@ -101,7 +101,8 @@ def collect():
     }
 
 
-P = 3   # one art pixel, in SVG units
+P = 3   # one printed dot, in SVG units
+RAMP = [iso.PAGE, "#3a1d5e", "#8a2f9a", "#ff5fbf", "#ffe1f3"]   # the plaza's tones, darkest first
 
 
 def ptext(text, x, y, cell, fill, cls="", dot=None, op=None):
@@ -264,10 +265,10 @@ def build(d):
     defs.append(st_defs)
     lx1, lx2 = S.p(11.2 - .45, 4.6)[0], S.p(17.2 - .45, 6.4)[0]
     ly1, ly2 = S.p(11.2 - .45, 4.6, 2.9)[1], S.p(17.2 - .45, 6.4, 2.9)[1]
-    rain_css, rain = iso.pixel_rain(W, H, 170, rng, P, op=.2, lit=[(lx1 - 27, lx1 + 27, ly1, ly1 + 90, "#ffc27a"),
+    rain_css, rain = iso.pixel_rain(W, H, 170, rng, P, op=.08, lit=[(lx1 - 27, lx1 + 27, ly1, ly1 + 90, "#ffc27a"),
                                                                      (lx2 - 27, lx2 + 27, ly2, ly2 + 90, "#ffc27a")])
     sp_css, sp = iso.ground_fx(S, rng, 22, (0, 0, Dx, Dy))
-    defs.append(iso.pixel_filter("px", W, H, P))
+    defs.append(iso.dither_filter("px", W, H, P, RAMP, gain=4.2, gamma=.66))
     css += [rain_css, sp_css, st_css,
             ".live { animation: live 1.2s steps(2, jump-none) infinite alternate } @keyframes live { from { opacity: .2 } }",
             ".ripple { animation: rp 3s cubic-bezier(.37,0,.63,1) infinite alternate } @keyframes rp { to { transform: translateX(1px) } }"]
@@ -301,8 +302,8 @@ def build(d):
     <g filter="url(#px)">
       <rect width="{W}" height="{H}" fill="{iso.PAGE}"/>
       {ground}{pools}{sp}{body}{st}{glow}
+      <g clip-path="url(#ocol)">{rain}</g>
     </g>
-    <g clip-path="url(#ocol)">{rain}</g>
     {"".join(over)}
     {"".join(hud)}
   </g>

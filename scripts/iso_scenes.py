@@ -58,18 +58,18 @@ def column(S, x0, y0, x1, y1, depth):
 
 
 def pixel_doc(W, H, P, label, S, defs, css, scene_pre="", scene_post="", over="", rain="", col=None, rx=0,
-              reflect_op=.5, wet_op=.18):
+              reflect_op=.5, wet_op=.18, ramp=None, gain=4.0, gamma=.66):
     """
-    The page's own dark ground, the scene pixelated P units to a pixel, rain inside the
+    The page's own dark ground, the scene printed as dithered dots P units apart, rain inside the
     scene's own column, and crisp lettering on top.
     """
     d, ground, body, glow = S.render(reflect_op=reflect_op, wet_op=wet_op)
-    defs = list(defs) + [d, iso.pixel_filter("px", W, H, P)]
+    defs = list(defs) + [d, iso.dither_filter("px", W, H, P, ramp, gain=gain, gamma=gamma)]
     clip = f'<clipPath id="col"><path d="{col}"/></clipPath>' if col else ""
     card = f'<clipPath id="card"><rect width="{W}" height="{H}" rx="{rx}"/></clipPath>' if rx else ""
     rain_svg = f'<g clip-path="url(#col)">{rain}</g>' if col else rain
     inner = (f'<g filter="url(#px)"><rect width="{W}" height="{H}" fill="{iso.PAGE}"/>{scene_pre}{ground}{body}{scene_post}{glow}'
-             f'</g>{rain_svg}{over}')
+             f'{rain_svg}</g>{over}')
     if rx:
         inner = f'<g clip-path="url(#card)">{inner}</g>'
     return doc(W, H, label, "".join(defs) + clip + card, inner, "\n    ".join(c for c in css if c))
@@ -95,10 +95,17 @@ def face_board(S, cx, cy, z0, bw, ph, face, glow, lift=.25, P=2):
 
 LINK_W, LINK_H, LINK_P = 204, 150, 2
 
+TONES = {   # each block printed in its sign's colour, darkest first
+    "portfolio": [iso.PAGE, "#2c2e40", "#62667e", "#b4b8cc", "#f4f4fa"],
+    "linkedin": [iso.PAGE, "#16245a", "#2f52c0", "#7aa2ff", "#e2eaff"],
+    "itch.io": [iso.PAGE, "#3e0e20", "#981c36", "#ff5468", "#ffe2e6"],
+    "email": [iso.PAGE, "#0c3020", "#1e7e4c", "#3dff9a", "#dcffe9"],
+}
+
 SIGN = {   # board colour, lettering, frame, light it throws
     "portfolio": ("#e9e8f0", "#111118", "#2a2a36", "#e6ecff"),
     "linkedin": ("#060b1e", "#7aa2ff", "#1a2a66", "#4d7dff"),
-    "itch.io": ("#c81f3a", "#ffe9ee", "#5a0716", "#ff3e5e"),
+    "itch.io": ("#c81f3a", "#2a0610", "#5a0716", "#ff3e5e"),
     "email": ("#04140b", "#3dff9a", "#0b4a2a", "#3dff9a"),
 }
 
@@ -192,13 +199,13 @@ def link_tile(kind, i):
         lamp(S, 5.4, 1.1, 2.3, color="#ffc27a")
         S.puddle(3.2, 4.8, 1.2, .55, rng)
 
-    rain_css, rain = iso.pixel_rain(W, H, 60, rng, P, op=.22)
+    rain_css, rain = iso.pixel_rain(W, H, 60, rng, P, op=.09)
     sp_css, sp = ground_fx(S, rng, 7)
     css += [rain_css, sp_css,
             ".sub { animation: sub 2.4s steps(1, end) infinite } @keyframes sub { 60% { opacity: .25 } }",
             ".blink { animation: bl 1.6s steps(1, end) infinite } @keyframes bl { 50% { opacity: .1 } }"]
     return pixel_doc(W, H, P, label, S, defs, css, scene_post=sp, over="".join(over), rain=rain,
-                     col=column(S, 0, 0, 6, 6, .8))
+                     col=column(S, 0, 0, 6, 6, .8), ramp=TONES[kind], gain=4.2)
 
 
 # ------------------------------------------------------------------ rooms
@@ -277,13 +284,27 @@ def night_window(S, wall, a0, a1, z0, z1, rng, gid, px=34, tint="#1b2a58", city=
 CARD_P = 2.5
 
 
-def card_doc(W, H, S, defs, css, over, label, name, tag, meta, ink, scene_post="", soft="#8f8aa8"):
+RAMPS = {   # each card printed in its own colour family, darkest first (the first is the page)
+    "ps2cc": [iso.PAGE, "#2e0c2e", "#7e1444", "#d8306c", "#f2b4ec"],
+    "shortcircuit": [iso.PAGE, "#2e0812", "#76101e", "#e02434", "#fcdcde"],
+    "realworn": [iso.PAGE, "#4a2420", "#7a5aa6", "#4fae9c", "#dff2e8"],
+    "realdust": [iso.PAGE, "#1c2352", "#3a4a9e", "#8a9ae2", "#e8ecff"],
+    "swayfield": [iso.PAGE, "#12301e", "#2f6e48", "#6abf7a", "#e2ffd4"],
+    "realindex": [iso.PAGE, "#1a26a0", "#2b3bd8", "#8a96ff", "#f4f4ff"],
+}
+
+GAINS = {"ps2cc": 2.5, "shortcircuit": 4.0, "realworn": 1.15, "realdust": 3.3, "swayfield": 1.6, "realindex": 4.0}
+
+
+def card_doc(W, H, S, defs, css, over, label, name, tag, meta, ink, scene_post="", soft="#8f8aa8", gain=4.0,
+             rain="", col=None):
     """A project card: the room pixelated on black, its name and tag in pixel type."""
     col = (ptext(name.upper(), 18, H - 36, 2, ink)
            + ptext(tag.upper(), 18, H - 17, 1.25, soft)
            + ptext(meta, W - 18 - dotfont.width(meta, 1.25), 16, 1.25, soft))
     return pixel_doc(W, H, CARD_P, label, S, defs, css, scene_post=scene_post, over=over + col, rx=10,
-                     reflect_op=.45, wet_op=.12)
+                     reflect_op=.45, wet_op=.12, ramp=RAMPS[name.lower()], gain=GAINS.get(name.lower(), gain),
+                     rain=rain, col=col)
 
 
 # ------------------------------------------------------------------ PS2CC
@@ -572,11 +593,11 @@ def _wear_face(gid, w, h, strokes, T, shade, light=None):
     eats holes through the paint, and smaller ones through the primer, so a
     rim of primer is left around every patch of brick.
     """
-    BR, MORTAR, PRIMER, PAINT = "#8a4636", "#2e1e1e", "#7a5aa6", "#4fae9c"
+    BR, MORTAR, PRIMER, PAINT = "#6a3228", "#24181a", "#7a5aa6", "#4fae9c"
     pct = lambda s: f"{100 * s / T:.2f}%"
     defs = (f'<pattern id="{gid}b" width="20" height="10" patternUnits="userSpaceOnUse">'
             f'<rect width="20" height="10" fill="{MORTAR}"/><rect x="0" y="0" width="17.5" height="7.5" fill="{BR}"/>'
-            f'<rect x="0" y="0" width="17.5" height="2.5" fill="#a0583f"/></pattern>'
+            f'<rect x="0" y="0" width="17.5" height="2.5" fill="#80402f"/></pattern>'
             f'<pattern id="{gid}b2" width="20" height="20" patternUnits="userSpaceOnUse">'
             f'<rect width="20" height="20" fill="url(#{gid}b)"/><rect y="10" width="20" height="10" fill="url(#{gid}b)" transform="translate(10 0)"/></pattern>')
     holes_paint, holes_primer, css = [], [], []
@@ -633,7 +654,7 @@ def realworn():
     wl, hl = round(Bx + 1) * k, round(Bz * k)
     wr, hr = round(By + 1) * k, hl
     left_svg, c1 = _wear_face("wl", wl, hl, _brush_path(rng, 30, wl - 40, 24, hl - 30, .4, 3.8), T, .08, (wl * .7, 20, "#ffc27a"))
-    right_svg, c2 = _wear_face("wr", wr, hr, _brush_path(rng, 24, wr - 30, 30, hr - 26, 3.9, 7.4), T, .3)
+    right_svg, c2 = _wear_face("wr", wr, hr, _brush_path(rng, 24, wr - 30, 30, hr - 26, 3.9, 7.4), T, .1)
     css += c1 + c2
     wall = Node((-1, -1, 0, Bx + .02, By + .02, Bz))
     wall.plane((-1, By + .012, Bz), (1 / k, 0, 0), (0, 0, -1 / k), left_svg)
@@ -671,17 +692,15 @@ def realworn():
     S.add(box(.4, By, 1.1, 1.4, By + .35, 1.55, "#5a5a66", edge=.12))   # an AC unit
     S.puddle(5.6, 4.6, 1.2, .6, rng)
     S.puddle(2.2, 5.6, 1.0, .45, rng)
-    rain_css, rain = iso.pixel_rain(W, H, 70, rng, CARD_P, op=.2)
+    rain_css, rain = iso.pixel_rain(W, H, 70, rng, CARD_P, op=.1)
     css.append(rain_css)
     legend = "".join(f'<rect x="{W - 104}" y="{38 + i * 15}" width="8" height="8" fill="{c}"/>' + ptext(n, W - 90, 38.5 + i * 15, 1.25, "#c9c2d6")
-                     for i, (n, c) in enumerate((("PAINT", "#4fae9c"), ("PRIMER", "#7a5aa6"), ("BRICK", "#8a4636"))))
-    doc_ = card_doc(W, H, S, defs, css, legend,
+                     for i, (n, c) in enumerate((("PAINT", "#4fae9c"), ("PRIMER", "#7a5aa6"), ("BRICK", "#7a3a2e"))))
+    return card_doc(W, H, S, defs, css, legend,
                     "RealWorn. Paintable wear for Blender, in isometric pixel art: a building corner in the rain where a brush "
                     "scrubs through the teal paint and the purple primer under it, down to the brick, leaving a rim of primer "
                     "around every worn patch.",
-                    "RealWorn", "wear, painted on.", "LAYER / REVEAL", "#e8c79a")
-    clip = f'<clipPath id="col"><path d="{column(S, -1, -1, 7.2, 6.6, .7)}"/></clipPath>'
-    return doc_.replace("</defs>", clip + "</defs>", 1).replace("</g>\n</svg>", f'<g clip-path="url(#col)">{rain}</g></g>\n</svg>')
+                    "RealWorn", "wear, painted on.", "LAYER / REVEAL", "#dff2e8", rain=rain, col=column(S, -1, -1, 7.2, 6.6, .7))
 
 
 # ------------------------------------------------------------------ RealDust

@@ -732,18 +732,60 @@ def sky(w, h, top="#0b0918", bottom="#140d26", gid="sky", stars=0, rng=None):
     return "".join(out), "".join(body)
 
 
-def pixel_filter(fid, w, h, p):
+BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+def _srgb01(h):
+    h = h.lstrip("#")
+    return [int(h[k:k + 2], 16) / 255 for k in (0, 2, 4)]
+
+
+def dither_filter(fid, w, h, p, ramp, gain=2.0, gamma=.7, dot=.74, bg=PAGE):
     """
-    Turn everything under it into square pixels p units wide: sample one
-    point per cell, then grow each sample to fill its cell. Runs live, so the
-    animation stays pixelated as it moves.
+    The print look, live: sample one point per p-unit cell, take its
+    brightness (measured up from the page colour, so the page stays empty),
+    dither it against a 4x4 Bayer matrix into len(ramp) tones, colour each
+    tone from `ramp` (darkest first, ramp[0] being the page), and print every
+    cell as a dot with a gap around it. Animation stays dithered as it moves.
     """
     off = (p - 1) / 2
+    n = len(ramp)
+    step = 1 / n
+    page = _srgb01(bg)
+    lp = .2126 * page[0] + .7152 * page[1] + .0722 * page[2]
+    row = f"{.2126 * gain:.4f} {.7152 * gain:.4f} {.0722 * gain:.4f} 0 {-lp * gain:.4f}"
+    bayer = "".join(f'<feFlood flood-color="rgb({round((BAYER4[r][c] + .5) / 16 * 255)},0,0)" x="{n1(c * p)}" y="{n1(r * p)}" '
+                    f'width="{n1(p)}" height="{n1(p)}" result="b{r}{c}"/>' for r in range(4) for c in range(4))
+    merge = "".join(f'<feMergeNode in="b{r}{c}"/>' for r in range(4) for c in range(4))
+    cols = list(zip(*[_srgb01(c) for c in ramp]))
+    table = "".join(f'<feFunc{ch} type="discrete" tableValues="{" ".join(f"{v:.3f}" for v in vals)}"/>'
+                    for ch, vals in zip("RGB", cols))
+    d = p * dot
+    do = (p - d) / 2
     return (f'<filter id="{fid}" filterUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}" '
-            f'color-interpolation-filters="sRGB"><feFlood x="{n1(off)}" y="{n1(off)}" width="1" height="1"/>'
-            f'<feComposite width="{p}" height="{p}"/><feTile result="a"/>'
-            f'<feComposite in="SourceGraphic" in2="a" operator="in"/>'
-            f'<feMorphology operator="dilate" radius="{n1(off)}"/></filter>')
+            f'primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">'
+            # one sample per cell, grown to fill it
+            f'<feFlood x="{n1(off)}" y="{n1(off)}" width="1" height="1" result="s0"/>'
+            f'<feComposite in="s0" in2="s0" x="0" y="0" width="{n1(p)}" height="{n1(p)}" result="s1"/><feTile in="s1" result="s2"/>'
+            f'<feComposite in="SourceGraphic" in2="s2" operator="in" result="s3"/>'
+            f'<feMorphology in="s3" operator="dilate" radius="{n1(off)}" result="px"/>'
+            # brightness, lifted into range
+            f'<feColorMatrix in="px" type="matrix" values="{row} {row} {row} 0 0 0 0 1" result="lum"/>'
+            f'<feComponentTransfer in="lum" result="lg"><feFuncR type="gamma" exponent="{gamma}"/>'
+            f'<feFuncG type="gamma" exponent="{gamma}"/><feFuncB type="gamma" exponent="{gamma}"/></feComponentTransfer>'
+            # the Bayer thresholds, one per cell, tiled
+            f'{bayer}<feMerge x="0" y="0" width="{n1(4 * p)}" height="{n1(4 * p)}" result="bt">{merge}</feMerge>'
+            f'<feTile in="bt" result="bayer"/>'
+            f'<feColorMatrix in="bayer" type="matrix" values="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1" result="bg3"/>'
+            f'<feComposite in="lg" in2="bg3" operator="arithmetic" k1="0" k2="1" k3="{step:.4f}" k4="{-step / 2:.4f}" result="th"/>'
+            # tones to the ramp
+            f'<feComponentTransfer in="th" result="pal">{table}<feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>'
+            # printed as dots on the page
+            f'<feFlood x="{n1(do)}" y="{n1(do)}" width="{n1(d)}" height="{n1(d)}" result="d0"/>'
+            f'<feComposite in="d0" in2="d0" x="0" y="0" width="{n1(p)}" height="{n1(p)}" result="d1"/><feTile in="d1" result="dots"/>'
+            f'<feComposite in="pal" in2="dots" operator="in" result="pd"/>'
+            f'<feFlood flood-color="{bg}" result="paper"/>'
+            f'<feMerge><feMergeNode in="paper"/><feMergeNode in="pd"/></feMerge></filter>')
 
 
 def pixel_rain(w, h, n, rng, p, color="#b4bcff", op=.3, cls="rn", dur=(.5, .8), lit=None):
