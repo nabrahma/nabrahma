@@ -1,6 +1,5 @@
-# What the asset generators in scripts/ need. The daily stats workflow
-# (scripts/gen_oss_svg.py) uses the standard library only and needs none of it.
+# What the asset generators in scripts/ need (the hero render reads a photo
+# with Pillow and shades it with numpy). The isometric scenes and the daily
+# stats workflow (scripts/gen_oss_svg.py) use the standard library only.
 numpy==2.2.6
-scipy==1.17.0
 pillow==10.4.0
-numba==0.61.2

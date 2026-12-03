@@ -11,19 +11,19 @@
 <img src="assets/h-tools.svg" width="100%" alt="Things I make" />
 
 <p align="center">
-<a href="https://github.com/nabrahma/CCPS2"><img src="assets/card-ps2cc.svg" width="59%" alt="PS2CC. Characters from another era. A PS2-style creator menu steps through head, hair and jacket while the character rebuilds and a wireframe pass shows its mesh." /></a>
-<a href="https://github.com/nabrahma/ShortCircuit"><img src="assets/card-shortcircuit.svg" width="40%" alt="ShortCircuit. Proves it, or it doesn't trade. One session read live: extension over VWAP, rejection, volume decay, the trigger break, a stop held at the broker, then setup, fill, stop and state proved." /></a>
+<a href="https://github.com/nabrahma/CCPS2"><img src="assets/card-ps2cc.svg" width="59%" alt="PS2CC. Characters from another era. A bedroom at night in isometric pixel art: the creator menu steps through head, hair, jacket, skin and build, and the character on the turntable rebuilds while a wireframe pass sweeps it." /></a>
+<a href="https://github.com/nabrahma/ShortCircuit"><img src="assets/card-shortcircuit.svg" width="40%" alt="ShortCircuit. Proves it, or it doesn't trade. A desk at 3am in isometric pixel art: one session plays out on the monitor, stretching above VWAP, rejecting, breaking its trigger to arm a short, then setup, fill, stop and state are proved." /></a>
 </p>
 
 <img src="assets/h-blender.svg" width="100%" alt="Realism, without the node spaghetti" />
 
 <p align="center">
-<a href="https://github.com/nabrahma/RealWorn"><img src="assets/card-realworn.svg" width="40%" alt="RealWorn. Wear, painted on. A brush wears through paint and primer down to the brick." /></a>
-<a href="https://github.com/nabrahma/RealDust"><img src="assets/card-realdust.svg" width="59%" alt="RealDust. Time, settled. The Age control runs from new to abandoned as dust settles on every face that looks up." /></a>
+<a href="https://github.com/nabrahma/RealWorn"><img src="assets/card-realworn.svg" width="40%" alt="RealWorn. Wear, painted on. A building corner in the rain, in isometric pixel art: a brush scrubs through the teal paint and purple primer down to the brick." /></a>
+<a href="https://github.com/nabrahma/RealDust"><img src="assets/card-realdust.svg" width="59%" alt="RealDust. Time, settled. An attic at night in isometric pixel art: the Age control runs from new to abandoned as dust settles on every face that looks up." /></a>
 </p>
 <p align="center">
-<a href="https://github.com/nabrahma/Swayfield"><img src="assets/card-swayfield.svg" width="59%" alt="Swayfield. Wind you can direct. Long grass in a crosswind, with gust streaks racing across it." /></a>
-<a href="https://github.com/nabrahma/RealIndex"><img src="assets/card-realindex.svg" width="40%" alt="RealIndex. Drop it. It's there. The asset browser converts a new download and it drops into the library." /></a>
+<a href="https://github.com/nabrahma/Swayfield"><img src="assets/card-swayfield.svg" width="59%" alt="Swayfield. Wind you can direct. A floating meadow at night in isometric pixel art, long grass leaning in a crosswind under the wind gizmo." /></a>
+<a href="https://github.com/nabrahma/RealIndex"><img src="assets/card-realindex.svg" width="40%" alt="RealIndex. Drop it. It's there. A room in isometric pixel art: a download drops in, converts, and a new material ball appears on the shelf." /></a>
 </p>
 
 <p align="center">
@@ -34,13 +34,11 @@
 
 <div align="center">
 
-<img src="assets/street.webp" width="99.5%" alt="A rainy street at 3am in isometric pixel art, made of 3D Gaussian splats: a pink neon sign reading 3AM, a girl in a hood sitting on a step lit by her phone, a vending machine, an old car under a sodium lamp, steam from a manhole, the neon in the puddles." />
-
-<img src="assets/oss.svg" width="99.5%" alt="Open source: pull requests merged, issues closed, and one dot for every merged PR, coloured by project." />
+<img src="assets/oss.svg" width="99.5%" alt="Open source, as a plaza at night in isometric pixel art: one tower per project, as tall as its share of my merged pull requests, every lit window one merged PR, and a billboard with the totals over a crowd in the rain." />
 
 <sub>mostly Go, in the request path of <a href="https://github.com/volcano-sh/kthena">kthena</a>. <a href="https://github.com/pulls?q=is%3Apr+author%3Anabrahma+is%3Amerged">every merged PR</a></sub>
 
-<sub>the street is 110,000 3D Gaussians, rendered with a splatting rasterizer I wrote for it. <a href="scripts/splat_street.py">the code</a>, <a href="art/street.ply">the scene as a .ply</a></sub>
+<sub>every scene here is real isometric geometry, lit and pixelated as it plays. <a href="scripts/iso.py">the renderer</a></sub>
 
 <br/><br/>
 
