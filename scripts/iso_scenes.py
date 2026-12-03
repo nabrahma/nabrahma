@@ -3,7 +3,7 @@ The isometric pixel-art scenes for the profile: the four links as city
 blocks floating in the rain, and the six project rooms.
 
 Each scene is real geometry, built and lit with iso.py, then turned into
-square pixels by an SVG filter as it plays, on plain black. Lettering is the
+square pixels by an SVG filter as it plays, on GitHub's own dark ground. Lettering is the
 5x7 dot font, drawn crisp on top. Motion is CSS transforms and opacity only,
 so it plays inside GitHub's <img>. No em or en dashes in visible text.
 """
@@ -60,17 +60,16 @@ def column(S, x0, y0, x1, y1, depth):
 def pixel_doc(W, H, P, label, S, defs, css, scene_pre="", scene_post="", over="", rain="", col=None, rx=0,
               reflect_op=.5, wet_op=.18):
     """
-    Black ground, the scene pixelated P units to a pixel, rain inside the
+    The page's own dark ground, the scene pixelated P units to a pixel, rain inside the
     scene's own column, and crisp lettering on top.
     """
     d, ground, body, glow = S.render(reflect_op=reflect_op, wet_op=wet_op)
-    rng = random.Random(label)
-    defs = list(defs) + [d, iso.pixel_filter("px", W, H, P), iso.grain("gr", rng, P)]
+    defs = list(defs) + [d, iso.pixel_filter("px", W, H, P)]
     clip = f'<clipPath id="col"><path d="{col}"/></clipPath>' if col else ""
     card = f'<clipPath id="card"><rect width="{W}" height="{H}" rx="{rx}"/></clipPath>' if rx else ""
     rain_svg = f'<g clip-path="url(#col)">{rain}</g>' if col else rain
-    inner = (f'<g filter="url(#px)"><rect width="{W}" height="{H}" fill="#000"/>{scene_pre}{ground}{body}{scene_post}{glow}'
-             f'<rect width="{W}" height="{H}" fill="url(#gr)"/></g>{rain_svg}{over}')
+    inner = (f'<g filter="url(#px)"><rect width="{W}" height="{H}" fill="{iso.PAGE}"/>{scene_pre}{ground}{body}{scene_post}{glow}'
+             f'</g>{rain_svg}{over}')
     if rx:
         inner = f'<g clip-path="url(#card)">{inner}</g>'
     return doc(W, H, label, "".join(defs) + clip + card, inner, "\n    ".join(c for c in css if c))

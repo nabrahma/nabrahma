@@ -267,7 +267,7 @@ def build(d):
     rain_css, rain = iso.pixel_rain(W, H, 170, rng, P, op=.2, lit=[(lx1 - 27, lx1 + 27, ly1, ly1 + 90, "#ffc27a"),
                                                                      (lx2 - 27, lx2 + 27, ly2, ly2 + 90, "#ffc27a")])
     sp_css, sp = iso.ground_fx(S, rng, 22, (0, 0, Dx, Dy))
-    defs += [iso.pixel_filter("px", W, H, P), iso.grain("gr", rng, P)]
+    defs.append(iso.pixel_filter("px", W, H, P))
     css += [rain_css, sp_css, st_css,
             ".live { animation: live 1.2s steps(2, jump-none) infinite alternate } @keyframes live { from { opacity: .2 } }",
             ".ripple { animation: rp 3s cubic-bezier(.37,0,.63,1) infinite alternate } @keyframes rp { to { transform: translateX(1px) } }"]
@@ -299,9 +299,8 @@ def build(d):
     <clipPath id="ocol"><path d="{column}"/></clipPath></defs>
   <g clip-path="url(#ocard)">
     <g filter="url(#px)">
-      <rect width="{W}" height="{H}" fill="#000"/>
+      <rect width="{W}" height="{H}" fill="{iso.PAGE}"/>
       {ground}{pools}{sp}{body}{st}{glow}
-      <rect width="{W}" height="{H}" fill="url(#gr)"/>
     </g>
     <g clip-path="url(#ocol)">{rain}</g>
     {"".join(over)}

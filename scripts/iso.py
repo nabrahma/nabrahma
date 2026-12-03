@@ -22,6 +22,7 @@ import heapq
 import math
 import random
 
+PAGE = "#0d1117"                    # GitHub's dark background, so the scenes sit straight on the page
 ZK = math.sqrt(1.5)                 # screen height of one unit of z, next to one unit of x
 TOWARD = (0.6124, 0.6124, 0.5)      # unit vector from the scene toward the camera
 
@@ -743,17 +744,6 @@ def pixel_filter(fid, w, h, p):
             f'<feComposite width="{p}" height="{p}"/><feTile result="a"/>'
             f'<feComposite in="SourceGraphic" in2="a" operator="in"/>'
             f'<feMorphology operator="dilate" radius="{n1(off)}"/></filter>')
-
-
-def grain(gid, rng, p, cells=40, k=200):
-    """A tile of single dark pixels: grime and a little dither on lit surfaces, nothing on black."""
-    out = []
-    for _ in range(k):
-        x, y = n1(rng.randrange(cells) * p), n1(rng.randrange(cells) * p)
-        c = "#000000"
-        out.append(f'<rect x="{x}" y="{y}" width="{p}" height="{p}" fill="{c}" opacity="{rng.uniform(.06, .16):.2f}"/>')
-    size = n1(cells * p)
-    return f'<pattern id="{gid}" width="{size}" height="{size}" patternUnits="userSpaceOnUse">{"".join(out)}</pattern>'
 
 
 def pixel_rain(w, h, n, rng, p, color="#b4bcff", op=.3, cls="rn", dur=(.5, .8), lit=None):
