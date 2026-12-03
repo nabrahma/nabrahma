@@ -34,9 +34,13 @@
 
 <div align="center">
 
-<img src="assets/oss.svg" width="99.5%" alt="Open source, as a billboard over a rainy street: pull requests merged, issues closed, and one dot for every merged PR coloured by project, with a crowd of pixel characters looking up at it." />
+<img src="assets/street.webp" width="99.5%" alt="A rainy street at 3am in isometric pixel art, made of 3D Gaussian splats: a pink neon sign reading 3AM, a girl in a hood sitting on a step lit by her phone, a vending machine, an old car under a sodium lamp, steam from a manhole, the neon in the puddles." />
+
+<img src="assets/oss.svg" width="99.5%" alt="Open source: pull requests merged, issues closed, and one dot for every merged PR, coloured by project." />
 
 <sub>mostly Go, in the request path of <a href="https://github.com/volcano-sh/kthena">kthena</a>. <a href="https://github.com/pulls?q=is%3Apr+author%3Anabrahma+is%3Amerged">every merged PR</a></sub>
+
+<sub>the street is 110,000 3D Gaussians, rendered with a splatting rasterizer I wrote for it. <a href="scripts/splat_street.py">the code</a>, <a href="art/street.ply">the scene as a .ply</a></sub>
 
 <br/><br/>
 
