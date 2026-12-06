@@ -2,7 +2,7 @@
 
 <img src="assets/hero.svg" width="100%" alt="nabrahma. A kitchen at 3am that I built and rendered in 3D, animated: the fridge light hums, a fan turns in the vent, dust drifts in the light." />
 
-<a href="https://portfolio-nabaskarbrahma.vercel.app/"><img src="assets/btn-portfolio.svg" height="150" alt="Portfolio" /></a><a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="150" alt="LinkedIn" /></a><a href="https://nabaskarbrahma.itch.io/"><img src="assets/btn-itch.svg" height="150" alt="itch.io" /></a><a href="mailto:nabaskarforcode99@gmail.com"><img src="assets/btn-email.svg" height="150" alt="Email" /></a>
+<a href="https://nabaskarbrahma-portfolio-ux.vercel.app/"><img src="assets/btn-portfolio.svg" height="150" alt="Portfolio" /></a><a href="https://www.linkedin.com/in/nabaskar/"><img src="assets/btn-linkedin.svg" height="150" alt="LinkedIn" /></a><a href="https://nabaskarbrahma.itch.io/"><img src="assets/btn-itch.svg" height="150" alt="itch.io" /></a><a href="mailto:nabaskarforcode99@gmail.com"><img src="assets/btn-email.svg" height="150" alt="Email" /></a>
 
 </div>
 
