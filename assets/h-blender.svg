@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="40" viewBox="0 0 1000 40" role="img" aria-label="blender extensions" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="52" viewBox="0 0 1000 52" role="img" aria-label="blender extensions" xml:space="preserve">
   <title>blender extensions</title>
   <style>
     .m { font-family: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
     
-    .n { fill: #4a4f6a } .t { fill: #d5d8e6 } .r { stroke: #262938 }
-    @media (prefers-color-scheme: light) { .n { fill: #8c90a6 } .t { fill: #1b1d27 } .r { stroke: #d6d8e2 } }
-    .dot { animation: run 9s linear infinite }
-    @keyframes run { from { transform: translateX(0) } to { transform: translateX(762px) } }
+    .n { fill: #ffb454 } .t { fill: #daf3ef } .r { stroke: #24414c }
+    @media (prefers-color-scheme: light) { .n { fill: #aa4f20 } .t { fill: #133a46 } .r { stroke: #c8d8db } }
+    .dot { animation: run 12s steps(240) infinite }
+    @keyframes run { to { transform: translateX(642.5px) } }
     
     
     @media (prefers-reduced-motion: reduce) {
@@ -15,10 +15,8 @@
   </style>
   <defs></defs>
 
-  <g class="m">
-    <text class="n" x="0" y="25" font-size="13">02</text>
-    <text class="t" x="46.8" y="25" font-size="14" font-weight="700">blender extensions</text>
-    <line class="r" x1="214" x2="1000" y1="20.5" y2="20.5"/>
-    <g class="dot"><circle class="t" cx="218" cy="20.5" r="2"/></g>
-  </g>
+  <path class="n" d="M6 19h6v2h-6zM4 21h2v2h-2zM12 21h2v2h-2zM4 23h2v2h-2zM10 23h4v2h-4zM4 25h2v2h-2zM8 25h2v2h-2zM12 25h2v2h-2zM4 27h4v2h-4zM12 27h2v2h-2zM4 29h2v2h-2zM12 29h2v2h-2zM6 31h6v2h-6zM18 19h6v2h-6zM16 21h2v2h-2zM24 21h2v2h-2zM24 23h2v2h-2zM22 25h2v2h-2zM20 27h2v2h-2zM18 29h2v2h-2zM16 31h10v2h-10z"/>
+  <path class="t" d="M54 17h10v2.5h-10zM54 19.5h2.5v2.5h-2.5zM64 19.5h2.5v2.5h-2.5zM54 22h2.5v2.5h-2.5zM64 22h2.5v2.5h-2.5zM54 24.5h10v2.5h-10zM54 27h2.5v2.5h-2.5zM64 27h2.5v2.5h-2.5zM54 29.5h2.5v2.5h-2.5zM64 29.5h2.5v2.5h-2.5zM54 32h10v2.5h-10zM69 17h2.5v2.5h-2.5zM69 19.5h2.5v2.5h-2.5zM69 22h2.5v2.5h-2.5zM69 24.5h2.5v2.5h-2.5zM69 27h2.5v2.5h-2.5zM69 29.5h2.5v2.5h-2.5zM69 32h12.5v2.5h-12.5zM84 17h12.5v2.5h-12.5zM84 19.5h2.5v2.5h-2.5zM84 22h2.5v2.5h-2.5zM84 24.5h10v2.5h-10zM84 27h2.5v2.5h-2.5zM84 29.5h2.5v2.5h-2.5zM84 32h12.5v2.5h-12.5zM99 17h2.5v2.5h-2.5zM109 17h2.5v2.5h-2.5zM99 19.5h5v2.5h-5zM109 19.5h2.5v2.5h-2.5zM99 22h2.5v2.5h-2.5zM104 22h2.5v2.5h-2.5zM109 22h2.5v2.5h-2.5zM99 24.5h2.5v2.5h-2.5zM106.5 24.5h5v2.5h-5zM99 27h2.5v2.5h-2.5zM109 27h2.5v2.5h-2.5zM99 29.5h2.5v2.5h-2.5zM109 29.5h2.5v2.5h-2.5zM99 32h2.5v2.5h-2.5zM109 32h2.5v2.5h-2.5zM114 17h10v2.5h-10zM114 19.5h2.5v2.5h-2.5zM124 19.5h2.5v2.5h-2.5zM114 22h2.5v2.5h-2.5zM124 22h2.5v2.5h-2.5zM114 24.5h2.5v2.5h-2.5zM124 24.5h2.5v2.5h-2.5zM114 27h2.5v2.5h-2.5zM124 27h2.5v2.5h-2.5zM114 29.5h2.5v2.5h-2.5zM124 29.5h2.5v2.5h-2.5zM114 32h10v2.5h-10zM129 17h12.5v2.5h-12.5zM129 19.5h2.5v2.5h-2.5zM129 22h2.5v2.5h-2.5zM129 24.5h10v2.5h-10zM129 27h2.5v2.5h-2.5zM129 29.5h2.5v2.5h-2.5zM129 32h12.5v2.5h-12.5zM144 17h10v2.5h-10zM144 19.5h2.5v2.5h-2.5zM154 19.5h2.5v2.5h-2.5zM144 22h2.5v2.5h-2.5zM154 22h2.5v2.5h-2.5zM144 24.5h10v2.5h-10zM144 27h2.5v2.5h-2.5zM149 27h2.5v2.5h-2.5zM144 29.5h2.5v2.5h-2.5zM151.5 29.5h2.5v2.5h-2.5zM144 32h2.5v2.5h-2.5zM154 32h2.5v2.5h-2.5zM174 17h12.5v2.5h-12.5zM174 19.5h2.5v2.5h-2.5zM174 22h2.5v2.5h-2.5zM174 24.5h10v2.5h-10zM174 27h2.5v2.5h-2.5zM174 29.5h2.5v2.5h-2.5zM174 32h12.5v2.5h-12.5zM189 17h2.5v2.5h-2.5zM199 17h2.5v2.5h-2.5zM189 19.5h2.5v2.5h-2.5zM199 19.5h2.5v2.5h-2.5zM191.5 22h2.5v2.5h-2.5zM196.5 22h2.5v2.5h-2.5zM194 24.5h2.5v2.5h-2.5zM191.5 27h2.5v2.5h-2.5zM196.5 27h2.5v2.5h-2.5zM189 29.5h2.5v2.5h-2.5zM199 29.5h2.5v2.5h-2.5zM189 32h2.5v2.5h-2.5zM199 32h2.5v2.5h-2.5zM204 17h12.5v2.5h-12.5zM209 19.5h2.5v2.5h-2.5zM209 22h2.5v2.5h-2.5zM209 24.5h2.5v2.5h-2.5zM209 27h2.5v2.5h-2.5zM209 29.5h2.5v2.5h-2.5zM209 32h2.5v2.5h-2.5zM219 17h12.5v2.5h-12.5zM219 19.5h2.5v2.5h-2.5zM219 22h2.5v2.5h-2.5zM219 24.5h10v2.5h-10zM219 27h2.5v2.5h-2.5zM219 29.5h2.5v2.5h-2.5zM219 32h12.5v2.5h-12.5zM234 17h2.5v2.5h-2.5zM244 17h2.5v2.5h-2.5zM234 19.5h5v2.5h-5zM244 19.5h2.5v2.5h-2.5zM234 22h2.5v2.5h-2.5zM239 22h2.5v2.5h-2.5zM244 22h2.5v2.5h-2.5zM234 24.5h2.5v2.5h-2.5zM241.5 24.5h5v2.5h-5zM234 27h2.5v2.5h-2.5zM244 27h2.5v2.5h-2.5zM234 29.5h2.5v2.5h-2.5zM244 29.5h2.5v2.5h-2.5zM234 32h2.5v2.5h-2.5zM244 32h2.5v2.5h-2.5zM251.5 17h10v2.5h-10zM249 19.5h2.5v2.5h-2.5zM249 22h2.5v2.5h-2.5zM251.5 24.5h7.5v2.5h-7.5zM259 27h2.5v2.5h-2.5zM259 29.5h2.5v2.5h-2.5zM249 32h10v2.5h-10zM266.5 17h7.5v2.5h-7.5zM269 19.5h2.5v2.5h-2.5zM269 22h2.5v2.5h-2.5zM269 24.5h2.5v2.5h-2.5zM269 27h2.5v2.5h-2.5zM269 29.5h2.5v2.5h-2.5zM266.5 32h7.5v2.5h-7.5zM281.5 17h7.5v2.5h-7.5zM279 19.5h2.5v2.5h-2.5zM289 19.5h2.5v2.5h-2.5zM279 22h2.5v2.5h-2.5zM289 22h2.5v2.5h-2.5zM279 24.5h2.5v2.5h-2.5zM289 24.5h2.5v2.5h-2.5zM279 27h2.5v2.5h-2.5zM289 27h2.5v2.5h-2.5zM279 29.5h2.5v2.5h-2.5zM289 29.5h2.5v2.5h-2.5zM281.5 32h7.5v2.5h-7.5zM294 17h2.5v2.5h-2.5zM304 17h2.5v2.5h-2.5zM294 19.5h5v2.5h-5zM304 19.5h2.5v2.5h-2.5zM294 22h2.5v2.5h-2.5zM299 22h2.5v2.5h-2.5zM304 22h2.5v2.5h-2.5zM294 24.5h2.5v2.5h-2.5zM301.5 24.5h5v2.5h-5zM294 27h2.5v2.5h-2.5zM304 27h2.5v2.5h-2.5zM294 29.5h2.5v2.5h-2.5zM304 29.5h2.5v2.5h-2.5zM294 32h2.5v2.5h-2.5zM304 32h2.5v2.5h-2.5zM311.5 17h10v2.5h-10zM309 19.5h2.5v2.5h-2.5zM309 22h2.5v2.5h-2.5zM311.5 24.5h7.5v2.5h-7.5zM319 27h2.5v2.5h-2.5zM319 29.5h2.5v2.5h-2.5zM309 32h10v2.5h-10z"/>
+  <path class="r" d="M339.5 26H1000" stroke-width="2"/>
+  <rect class="dot n" x="345.5" y="23" width="6" height="6"/>
 </svg>

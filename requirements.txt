@@ -1,5 +1,3 @@
-# What the asset generators in scripts/ need (the hero render reads a photo
-# with Pillow and shades it with numpy). The isometric scenes and the daily
-# stats workflow (scripts/gen_oss_svg.py) use the standard library only.
-numpy==2.2.6
+# The kitchen hero uses Pillow. The remaining assets and stats workflow
+# use the standard library.
 pillow==10.4.0

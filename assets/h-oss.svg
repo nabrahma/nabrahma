@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="40" viewBox="0 0 1000 40" role="img" aria-label="open source" xml:space="preserve">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="52" viewBox="0 0 1000 52" role="img" aria-label="open source" xml:space="preserve">
   <title>open source</title>
   <style>
     .m { font-family: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
     
-    .n { fill: #4a4f6a } .t { fill: #d5d8e6 } .r { stroke: #262938 }
-    @media (prefers-color-scheme: light) { .n { fill: #8c90a6 } .t { fill: #1b1d27 } .r { stroke: #d6d8e2 } }
-    .dot { animation: run 9s linear infinite }
-    @keyframes run { from { transform: translateX(0) } to { transform: translateX(820.8px) } }
+    .n { fill: #ffb454 } .t { fill: #daf3ef } .r { stroke: #24414c }
+    @media (prefers-color-scheme: light) { .n { fill: #aa4f20 } .t { fill: #133a46 } .r { stroke: #c8d8db } }
+    .dot { animation: run 12s steps(240) infinite }
+    @keyframes run { to { transform: translateX(747.5px) } }
     
     
     @media (prefers-reduced-motion: reduce) {
@@ -15,10 +15,8 @@
   </style>
   <defs></defs>
 
-  <g class="m">
-    <text class="n" x="0" y="25" font-size="13">03</text>
-    <text class="t" x="46.8" y="25" font-size="14" font-weight="700">open source</text>
-    <line class="r" x1="155.2" x2="1000" y1="20.5" y2="20.5"/>
-    <g class="dot"><circle class="t" cx="159.2" cy="20.5" r="2"/></g>
-  </g>
+  <path class="n" d="M6 19h6v2h-6zM4 21h2v2h-2zM12 21h2v2h-2zM4 23h2v2h-2zM10 23h4v2h-4zM4 25h2v2h-2zM8 25h2v2h-2zM12 25h2v2h-2zM4 27h4v2h-4zM12 27h2v2h-2zM4 29h2v2h-2zM12 29h2v2h-2zM6 31h6v2h-6zM16 19h8v2h-8zM24 21h2v2h-2zM24 23h2v2h-2zM18 25h6v2h-6zM24 27h2v2h-2zM24 29h2v2h-2zM16 31h8v2h-8z"/>
+  <path class="t" d="M56.5 17h7.5v2.5h-7.5zM54 19.5h2.5v2.5h-2.5zM64 19.5h2.5v2.5h-2.5zM54 22h2.5v2.5h-2.5zM64 22h2.5v2.5h-2.5zM54 24.5h2.5v2.5h-2.5zM64 24.5h2.5v2.5h-2.5zM54 27h2.5v2.5h-2.5zM64 27h2.5v2.5h-2.5zM54 29.5h2.5v2.5h-2.5zM64 29.5h2.5v2.5h-2.5zM56.5 32h7.5v2.5h-7.5zM69 17h10v2.5h-10zM69 19.5h2.5v2.5h-2.5zM79 19.5h2.5v2.5h-2.5zM69 22h2.5v2.5h-2.5zM79 22h2.5v2.5h-2.5zM69 24.5h10v2.5h-10zM69 27h2.5v2.5h-2.5zM69 29.5h2.5v2.5h-2.5zM69 32h2.5v2.5h-2.5zM84 17h12.5v2.5h-12.5zM84 19.5h2.5v2.5h-2.5zM84 22h2.5v2.5h-2.5zM84 24.5h10v2.5h-10zM84 27h2.5v2.5h-2.5zM84 29.5h2.5v2.5h-2.5zM84 32h12.5v2.5h-12.5zM99 17h2.5v2.5h-2.5zM109 17h2.5v2.5h-2.5zM99 19.5h5v2.5h-5zM109 19.5h2.5v2.5h-2.5zM99 22h2.5v2.5h-2.5zM104 22h2.5v2.5h-2.5zM109 22h2.5v2.5h-2.5zM99 24.5h2.5v2.5h-2.5zM106.5 24.5h5v2.5h-5zM99 27h2.5v2.5h-2.5zM109 27h2.5v2.5h-2.5zM99 29.5h2.5v2.5h-2.5zM109 29.5h2.5v2.5h-2.5zM99 32h2.5v2.5h-2.5zM109 32h2.5v2.5h-2.5zM131.5 17h10v2.5h-10zM129 19.5h2.5v2.5h-2.5zM129 22h2.5v2.5h-2.5zM131.5 24.5h7.5v2.5h-7.5zM139 27h2.5v2.5h-2.5zM139 29.5h2.5v2.5h-2.5zM129 32h10v2.5h-10zM146.5 17h7.5v2.5h-7.5zM144 19.5h2.5v2.5h-2.5zM154 19.5h2.5v2.5h-2.5zM144 22h2.5v2.5h-2.5zM154 22h2.5v2.5h-2.5zM144 24.5h2.5v2.5h-2.5zM154 24.5h2.5v2.5h-2.5zM144 27h2.5v2.5h-2.5zM154 27h2.5v2.5h-2.5zM144 29.5h2.5v2.5h-2.5zM154 29.5h2.5v2.5h-2.5zM146.5 32h7.5v2.5h-7.5zM159 17h2.5v2.5h-2.5zM169 17h2.5v2.5h-2.5zM159 19.5h2.5v2.5h-2.5zM169 19.5h2.5v2.5h-2.5zM159 22h2.5v2.5h-2.5zM169 22h2.5v2.5h-2.5zM159 24.5h2.5v2.5h-2.5zM169 24.5h2.5v2.5h-2.5zM159 27h2.5v2.5h-2.5zM169 27h2.5v2.5h-2.5zM159 29.5h2.5v2.5h-2.5zM169 29.5h2.5v2.5h-2.5zM161.5 32h7.5v2.5h-7.5zM174 17h10v2.5h-10zM174 19.5h2.5v2.5h-2.5zM184 19.5h2.5v2.5h-2.5zM174 22h2.5v2.5h-2.5zM184 22h2.5v2.5h-2.5zM174 24.5h10v2.5h-10zM174 27h2.5v2.5h-2.5zM179 27h2.5v2.5h-2.5zM174 29.5h2.5v2.5h-2.5zM181.5 29.5h2.5v2.5h-2.5zM174 32h2.5v2.5h-2.5zM184 32h2.5v2.5h-2.5zM191.5 17h7.5v2.5h-7.5zM189 19.5h2.5v2.5h-2.5zM199 19.5h2.5v2.5h-2.5zM189 22h2.5v2.5h-2.5zM189 24.5h2.5v2.5h-2.5zM189 27h2.5v2.5h-2.5zM189 29.5h2.5v2.5h-2.5zM199 29.5h2.5v2.5h-2.5zM191.5 32h7.5v2.5h-7.5zM204 17h12.5v2.5h-12.5zM204 19.5h2.5v2.5h-2.5zM204 22h2.5v2.5h-2.5zM204 24.5h10v2.5h-10zM204 27h2.5v2.5h-2.5zM204 29.5h2.5v2.5h-2.5zM204 32h12.5v2.5h-12.5z"/>
+  <path class="r" d="M234.5 26H1000" stroke-width="2"/>
+  <rect class="dot n" x="240.5" y="23" width="6" height="6"/>
 </svg>

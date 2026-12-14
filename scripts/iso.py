@@ -264,7 +264,7 @@ class Scene:
         ln = math.sqrt(sum(v * v for v in d))
         self.moon = (tuple(v / ln for v in d), scale(lin(c), k))
         self.exposure = exposure
-        self.defs = []
+        self.defs = [surface_grain()]
         self._gid = 0
         self.prefix = "i"
         self.overlay = []      # crisp screen-space SVG drawn over the pixelated scene (sign lettering)
@@ -285,8 +285,31 @@ class Scene:
         return f"matrix({a:.4f} {b:.4f} {c:.4f} {d:.4f} {e:.2f} {f:.2f})"
 
     def path(self, pts):
-        q = [self.p(*pt) for pt in pts]
-        return "M" + "L".join(f"{n1(x)} {n1(y)}" for x, y in q) + "Z"
+        """Raster steps on the 2:1 edges, without blurring moving screens.
+
+        Use the same step positions in both directions so adjacent faces meet.
+        Vertical and short detail edges keep their exact projected coordinates.
+        """
+        points = [self.p(*pt) for pt in pts]
+        path = [f"M{n1(points[0][0])} {n1(points[0][1])}"]
+        for index, (x, y) in enumerate(points):
+            closing = index + 1 == len(points)
+            u, v = points[0] if closing else points[index+1]
+            dx, dy = u - x, v - y
+            if abs(dx) >= 16 and abs(abs(dx) - 2*abs(dy)) < .01:
+                count = round(abs(dy) / 2.5)
+                # Half steps at the ends center the stairs on the edge.
+                px, py = round(x, 1), round(y, 1)
+                for k in range(count):
+                    sx = round(x + dx * (k + .5) / count)
+                    sy = round(y + dy * (k + 1) / count, 1)
+                    path.append(f"h{n1(sx-px)}v{n1(sy-py)}")
+                    px, py = sx, sy
+                if not closing:
+                    path.append(f"H{n1(u)}")
+            elif not closing:
+                path.append(f"V{n1(v)}" if dx == 0 else f"L{n1(u)} {n1(v)}")
+        return "".join(path) + "Z"
 
     def gid(self, stem="g"):
         self._gid += 1
@@ -375,6 +398,14 @@ class Scene:
         """Back to front: a topological sort of the boxes, nearest-last as the tie breaker."""
         if len(nodes) < 2:
             return list(nodes)
+        # Resolve cycles inside each layer before starting the next one.
+        # Otherwise an unobstructed foreground item can leave the heap while
+        # a cyclic shelf/wall group is still pending and be painted over.
+        layers = {}
+        for node in nodes:
+            layers.setdefault(node.layer, []).append(node)
+        if len(layers) > 1:
+            return [nd for layer in sorted(layers) for nd in self._order(layers[layer])]
         bs = [nd.bbox() for nd in nodes]
         rs = [self._ranges(b) for b in bs]
         ds = [self._depth(b) for b in bs]
@@ -384,7 +415,7 @@ class Scene:
         for i in range(len(nodes)):
             A = bs[i]
             for j in range(i + 1, len(nodes)):
-                if nodes[i].layer != nodes[j].layer or not self._overlap(rs[i], rs[j]):
+                if not self._overlap(rs[i], rs[j]):
                     continue
                 B = bs[j]
                 sense = set()
@@ -428,7 +459,19 @@ class Scene:
                 d = self.path(P["pts"])
                 op = f' opacity="{P["op"]}"' if P["op"] < 1 else ""
                 cls = f' class="{P["cls"]}"' if P["cls"] else ""
-                out.append(f'<path{cls} d="{d}" fill="{fill}" stroke="{fill}" stroke-width=".6" stroke-linejoin="round"{op}/>')
+                # Break up flat walls and paving. Leave screens, glass and
+                # animated overlays clear so the demo itself stays legible.
+                area = 0
+                if len(P["pts"]) == 4 and not (op or cls or P["emit"]):
+                    a, b, _, c = [self.p(*pt) for pt in P["pts"]]
+                    area = abs((b[0]-a[0])*(c[1]-a[1]) - (c[0]-a[0])*(b[1]-a[1]))
+                ident = self.gid("face") if area > 700 else ""
+                if ident:
+                    self.defs.append(f'<path id="{ident}" d="{d}"/>')
+                    out.append(f'<use href="#{ident}" fill="{fill}" stroke="{fill}" stroke-width=".6"/>'
+                               f'<use href="#{ident}" fill="url(#grain)"/>')
+                else:
+                    out.append(f'<path{cls} d="{d}" fill="{fill}" stroke="{fill}" stroke-width=".6" stroke-linejoin="round"{op}/>')
                 if P["reflect"]:
                     refl.append((min(p[2] for p in P["pts"]),
                                  f'<path d="{self.path([(x, y, -z) for x, y, z in P["pts"]])}" fill="{fill}"/>'))
@@ -450,7 +493,7 @@ class Scene:
                 w = max(P["w"], self.line_min)
                 op = P["op"] * min(1.0, P["w"] / w) ** .5 if w > P["w"] else P["op"]
                 out.append(f'<path d="M{n1(ax)} {n1(ay)}L{n1(bx)} {n1(by)}" stroke="{P["color"]}" '
-                           f'stroke-width="{n1(w)}" stroke-opacity="{op:.2f}" stroke-linecap="round"/>')
+                           f'stroke-width="{n1(w)}" stroke-opacity="{op:.2f}" stroke-linecap="butt"/>')
             else:
                 out.append(P)
         for k in self._order(nd.kids):
@@ -495,13 +538,12 @@ class Scene:
         return "".join(self.defs), ground_svg, "".join(out), glow_svg
 
     def outline(self, nd):
-        """Every face edge of a node and its children, as one path (for wireframe passes)."""
-        d = [self.path(P["pts"]) for kind, P in nd.parts if kind == "face"]
-        for k in nd.kids:
-            d.append(self.outline(k))
-        return "".join(d)
+        """Keep visibility switches on the mesh so only the active outfit scans."""
+        d = "".join(self.path(part["pts"]) for kind, part in nd.parts if kind == "face")
+        edges = f'<path d="{d}"/>' if d else ""
+        edges += "".join(self.outline(k) for k in nd.kids)
+        return f'<g {nd.wrap}>{edges}</g>' if nd.wrap else edges
 
-    # light on the ground
     def pool(self, x, y, r, color, op=.5, z=0.0):
         """A soft disc of light on the ground (an iso ellipse with a radial gradient)."""
         cx, cy = self.p(x, y, z)
@@ -732,60 +774,39 @@ def sky(w, h, top="#0b0918", bottom="#140d26", gid="sky", stars=0, rng=None):
     return "".join(out), "".join(body)
 
 
-BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+def surface_grain():
+    """Station-style paint chips, broken seams and pockets of checker shading."""
+    rng = random.Random(91)
+    layers = []
+    for color, opacity, count in [("#081127", .28, 40), ("#d4e2fc", .07, 21)]:
+        marks = []
+        for _ in range(count):
+            x, y = 2*rng.randrange(32), 2*rng.randrange(32)
+            width = rng.choice((2, 2, 2, 4, 6))
+            marks.append(f"M{x} {y}h{width}v2h-{width}z")
+        layers.append(f'<path fill="{color}" opacity="{opacity}" d="{"".join(marks)}"/>')
+    shading = "".join(f"M{2*x} {2*y}h2v2h-2z"
+                      for y in range(6) for x in range(16-y*2) if (x+y) % 2)
+    return ('<pattern id="grain" width="64" height="64" patternUnits="userSpaceOnUse">'
+            f'{"".join(layers)}<path d="{shading}" fill="#060e19" opacity=".28"/></pattern>')
 
 
-def _srgb01(h):
-    h = h.lstrip("#")
-    return [int(h[k:k + 2], 16) / 255 for k in (0, 2, 4)]
+def pixel_filter():
+    """One lookup per channel, preserving coloured light and banding gradients.
 
-
-def dither_filter(fid, w, h, p, ramp, gain=2.0, gamma=.7, dot=.74, bg=PAGE):
+    Keep the empty background outside this group. Crisp edges are rasterised
+    at the device scale, so the art also works at fractional README widths.
     """
-    The print look, live: sample one point per p-unit cell, take its
-    brightness (measured up from the page colour, so the page stays empty),
-    dither it against a 4x4 Bayer matrix into len(ramp) tones, colour each
-    tone from `ramp` (darkest first, ramp[0] being the page), and print every
-    cell as a dot with a gap around it. Animation stays dithered as it moves.
-    """
-    off = (p - 1) / 2
-    n = len(ramp)
-    step = 1 / n
-    page = _srgb01(bg)
-    lp = .2126 * page[0] + .7152 * page[1] + .0722 * page[2]
-    row = f"{.2126 * gain:.4f} {.7152 * gain:.4f} {.0722 * gain:.4f} 0 {-lp * gain:.4f}"
-    bayer = "".join(f'<feFlood flood-color="rgb({round((BAYER4[r][c] + .5) / 16 * 255)},0,0)" x="{n1(c * p)}" y="{n1(r * p)}" '
-                    f'width="{n1(p)}" height="{n1(p)}" result="b{r}{c}"/>' for r in range(4) for c in range(4))
-    merge = "".join(f'<feMergeNode in="b{r}{c}"/>' for r in range(4) for c in range(4))
-    cols = list(zip(*[_srgb01(c) for c in ramp]))
-    table = "".join(f'<feFunc{ch} type="discrete" tableValues="{" ".join(f"{v:.3f}" for v in vals)}"/>'
-                    for ch, vals in zip("RGB", cols))
-    d = p * dot
-    do = (p - d) / 2
-    return (f'<filter id="{fid}" filterUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}" '
-            f'primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">'
-            # one sample per cell, grown to fill it
-            f'<feFlood x="{n1(off)}" y="{n1(off)}" width="1" height="1" result="s0"/>'
-            f'<feComposite in="s0" in2="s0" x="0" y="0" width="{n1(p)}" height="{n1(p)}" result="s1"/><feTile in="s1" result="s2"/>'
-            f'<feComposite in="SourceGraphic" in2="s2" operator="in" result="s3"/>'
-            f'<feMorphology in="s3" operator="dilate" radius="{n1(off)}" result="px"/>'
-            # brightness, lifted into range
-            f'<feColorMatrix in="px" type="matrix" values="{row} {row} {row} 0 0 0 0 1" result="lum"/>'
-            f'<feComponentTransfer in="lum" result="lg"><feFuncR type="gamma" exponent="{gamma}"/>'
-            f'<feFuncG type="gamma" exponent="{gamma}"/><feFuncB type="gamma" exponent="{gamma}"/></feComponentTransfer>'
-            # the Bayer thresholds, one per cell, tiled
-            f'{bayer}<feMerge x="0" y="0" width="{n1(4 * p)}" height="{n1(4 * p)}" result="bt">{merge}</feMerge>'
-            f'<feTile in="bt" result="bayer"/>'
-            f'<feColorMatrix in="bayer" type="matrix" values="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1" result="bg3"/>'
-            f'<feComposite in="lg" in2="bg3" operator="arithmetic" k1="0" k2="1" k3="{step:.4f}" k4="{-step / 2:.4f}" result="th"/>'
-            # tones to the ramp
-            f'<feComponentTransfer in="th" result="pal">{table}<feFuncA type="linear" slope="0" intercept="1"/></feComponentTransfer>'
-            # printed as dots on the page
-            f'<feFlood x="{n1(do)}" y="{n1(do)}" width="{n1(d)}" height="{n1(d)}" result="d0"/>'
-            f'<feComposite in="d0" in2="d0" x="0" y="0" width="{n1(p)}" height="{n1(p)}" result="d1"/><feTile in="d1" result="dots"/>'
-            f'<feComposite in="pal" in2="dots" operator="in" result="pd"/>'
-            f'<feFlood flood-color="{bg}" result="paper"/>'
-            f'<feMerge><feMergeNode in="paper"/><feMergeNode in="pd"/></feMerge></filter>')
+    palette = ["0a1220", "19293a", "2e4151", "46586a", "616e7d", "7c8291",
+               "9395a1", "ada8ad", "bfbbbd", "d4c9ca", "e6d5ce", "f1e0d4",
+               "f8e8da", "fceedd", "fdf2e1", "fff7e7"]
+    curves = []
+    for i, channel in enumerate("RGB"):
+        values = " ".join(f"{int(c[i*2:i*2+2], 16)/255:.3f}" for c in palette)
+        curves.append(f'<feFunc{channel} type="discrete" tableValues="{values}"/>')
+    return ('<filter id="px" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'
+            '<feColorMatrix type="matrix" values=".93 .055 .015 0 0 .04 .93 .03 0 0 .055 .115 .76 0 0 0 0 0 1 0"/>'
+            f'<feComponentTransfer>{"".join(curves)}</feComponentTransfer></filter>')
 
 
 def pixel_rain(w, h, n, rng, p, color="#b4bcff", op=.3, cls="rn", dur=(.5, .8), lit=None):
@@ -825,18 +846,38 @@ def facing_rect(S, cx, cy, z_top, width_units, px_w, px_h):
     return x, y, px_w, px_h * ZK / math.sqrt(2)
 
 
-def check_svg(name, text):
+def check_svg(name, text, *, kitchen=False):
     """
     Raise if `text` isn't well-formed XML. Browsers parse an SVG loaded
     through <img> as strict XML and show nothing at all if it fails.
     """
+    import re
     import xml.etree.ElementTree as ET
     try:
-        ET.fromstring(text)
+        root = ET.fromstring(text)
     except ET.ParseError as e:
         line, col = e.position
         bad = text.splitlines()[line - 1][max(0, col - 60):col + 40]
         raise ValueError(f"{name} is not valid XML ({e}): ...{bad}...") from None
+    ids = {node.get("id") for node in root.iter()}
+    references = set(re.findall(r"url\(#([^)]+)\)", text))
+    kitchen_images = 0
+    for node in root.iter():
+        tag = node.tag.split("}")[-1]
+        if tag == "image" and kitchen and node.get("href", "").startswith("data:image/jpeg;base64,"):
+            kitchen_images += 1
+            continue
+        if tag in {"image", "feImage", "foreignObject", "script"}:
+            raise ValueError(f"{name} contains a forbidden element: {tag}")
+        for key, value in node.attrib.items():
+            if key.split("}")[-1] == "href":
+                if not value.startswith("#"):
+                    raise ValueError(f"{name} contains a non-local link")
+                references.add(value[1:])
+    if kitchen_images != int(kitchen) or re.search(r"url\((?!#)|@import", text, re.I):
+        raise ValueError(f"{name} contains an unexpected image or external resource")
+    if references - ids:
+        raise ValueError(f"{name} has undefined SVG references: {sorted(references - ids)}")
     return text
 
 

@@ -38,7 +38,7 @@ OUT = "assets/oss.svg"
 API = "https://api.github.com/search/issues?q="
 
 MONO = 'ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, monospace'
-INKS = ["#5566ff", "#ff4d5e", "#22c08a", "#ff5fc8", "#f0b429"]   # one per project, busiest first; they read on white and on dark
+INKS = ["#84def2", "#ffad4e", "#66e6ac", "#fd8e70", "#f5dd95"]   # One per project, busiest first.
 
 
 def query(q, retries=4):
@@ -102,7 +102,6 @@ def collect():
 
 
 P = 3   # one printed dot, in SVG units
-RAMP = [iso.PAGE, "#3a1d5e", "#8a2f9a", "#ff5fbf", "#ffe1f3"]   # the plaza's tones, darkest first
 
 
 def ptext(text, x, y, cell, fill, cls="", dot=None, op=None):
@@ -123,7 +122,7 @@ def build(d):
     repos = d["repos"][:5]
     top = max([n for _, n in repos] or [1])
     stamp = datetime.now(timezone.utc).strftime("%d %b %Y").upper()
-    NUM, LABEL, SOFT = "#ffe1f3", "#ff4fb4", "#a89cc8"
+    NUM, LABEL, SOFT = "#fff6d2", "#ffad4e", "#acd0d1"
     rng = random.Random(7)
     S = iso.Scene(20, 430, 150)
     S.prefix = "o"
@@ -146,6 +145,7 @@ def build(d):
         x, y, w, h = iso.facing_rect(S, cx, cy, z1, bw, px_w, ph)
         return bd, iso.snap(x, P), iso.snap(y, P), w, h, px_w, z1
 
+    screens = []
     # the towers: one per project, busiest nearest the billboard
     for i, (full, n) in enumerate(repos):
         ink = INKS[i % len(INKS)]
@@ -171,16 +171,18 @@ def build(d):
             lx, ly = cx + tt * 2.2 / 1.414, cy - tt * 2.2 / 1.414
             S.add(iso.box(lx - .05, ly - .05, h, lx + .05, ly + .05, h + .25, "#15141d"))
         txt = str(n)
-        _, bx, by, bw_, bh_, _, _ = board(cx, cy, h + .25, 2.2, 34, lambda w, hh, ink=ink: (
+        _, bx, by, bw_, bh_, _, _ = board(cx, cy, h + .25, 2.2, 39, lambda w, hh, ink=ink: (
             f'<rect width="{w}" height="{hh}" fill="#0a0714"/><rect x="1.5" y="1.5" width="{w - 3}" height="{hh - 3}" '
             f'fill="none" stroke="{ink}" stroke-width="3" stroke-opacity=".75"/>'), .9, .15)
-        tx = iso.snap(bx + (bw_ - dotfont.width(txt, P)) / 2, P)
-        over.append(ptext(txt, tx, iso.snap(by + (bh_ - 7 * P) / 2, P), P, ink))
+        screens.append((bx, by, bw_, bh_))
+        digit = min(2.55, (bw_ - 14) / dotfont.width(txt, 1))
+        tx = bx + (bw_ - dotfont.width(txt, digit)) / 2
+        over.append(ptext(txt, tx, by + (bh_ - 7 * digit) / 2, digit, ink))
         S.light((cx + 1.2, y1 + 1.2, 1.6), ink, .9, 4.5)
 
     # the billboard, on two legs and a catwalk at the back of the square
-    bw, ph = 12.4, 140
-    cx, cy, z0 = .5, 5.9, 2.5
+    bw, ph = 13.1, 156
+    cx, cy, z0 = .5, 5.9, 2.1
     for tt in (-.28, .28):
         lx, ly = cx + tt * bw / 1.414, cy - tt * bw / 1.414
         S.add(iso.box(lx - .14, ly - .14, 0, lx + .14, ly + .14, z0, "#16151f", edge=.12))
@@ -193,20 +195,25 @@ def build(d):
     _, bx, by, bwid, bhgt, px_w, _ = board(cx, cy, z0, bw, ph, lambda w, hh: (
         f'<rect width="{w}" height="{hh}" fill="#0b0716"/>'
         f'<rect x="1.5" y="1.5" width="{w - 3}" height="{hh - 3}" fill="none" stroke="{LABEL}" stroke-width="3"/>'
-        f'<rect x="12" y="{93 / .866:.1f}" width="{w - 24}" height="3" fill="{LABEL}" opacity=".35"/>'), .7, .3)
-    widths = [max(dotfont.width(l, 1.5), dotfont.width(s, 1.2)) for _, l, s in stats]
-    gap = (bwid - 24 - sum(widths)) / 2
-    x = bx + 12
+        f'<rect x="22" y="{95 / .866:.1f}" width="{w - 44}" height="2" fill="{LABEL}" opacity=".35"/>'), .7, .3)
+    # Centre the three columns independently, leaving space for the outer frame.
+    pad = 22
+    screens.append((bx, by, bwid, bhgt))
+    widths = [max(dotfont.width(l, 1.43), dotfont.width(s, 1.2)) for _, l, s in stats]
+    gap = (bwid - 2*pad - sum(widths)) / 2
+    x = bx + pad
     for (num, label, sub), w in zip(stats, widths):
-        xs = iso.snap(x, P)
-        over.append(ptext(str(num), xs, by + 12, 6, NUM, dot=3) +
-                    ptext(label, xs, by + 63, 1.5, LABEL) + ptext(sub, xs, by + 78, 1.2, SOFT))
+        def line(text, y, size, ink):
+            size = min(size, w / dotfont.width(text, 1))
+            return ptext(text, x + (w - dotfont.width(text, size))/2, by+y, size, ink)
+        over.append(line(str(num), 16, 4.8, NUM) + line(label, 58, 1.43, LABEL)
+                    + line(sub, 75, 1.2, SOFT))
         x += w + gap
     mq = "EVERY LIT WINDOW IS A MERGED PR  +  " + "  +  ".join(f'{full.split("/")[-1].upper()} {n}' for full, n in repos) + "  +  "
-    mq_w = dotfont.width(mq, 1.5) + 9
-    my = by + 100.5
-    defs.append(f'<clipPath id="omq"><rect x="{bx + 12}" y="{my - 2}" width="{bwid - 24}" height="15"/></clipPath>')
-    over.append(f'<g clip-path="url(#omq)"><g class="mq">{ptext(mq * 2, bx + 12, my, 1.5, LABEL)}</g></g>')
+    mq_w = dotfont.width(mq, 1.5) + 1.5
+    my = by + 110
+    defs.append(f'<clipPath id="omq"><rect x="{bx + pad}" y="{my - 2}" width="{bwid - 2 * pad}" height="15"/></clipPath>')
+    over.append(f'<g clip-path="url(#omq)"><g class="mq">{ptext(mq * 2, bx + pad, my, 1.5, LABEL)}</g></g>')
     css.append(f".mq {{ animation: mq {mq_w / 24:.1f}s steps({int(mq_w / 1.5)}) infinite }}"
                f"@keyframes mq {{ to {{ transform: translateX(-{mq_w:.1f}px) }} }}")
     S.light((cx + 2.2, cy + 2.2, z0 + 1.2), LABEL, 2.8, 9)
@@ -258,9 +265,10 @@ def build(d):
     for x, y, rx, ry in ((6.5, 4.6, 1.6, .8), (9.4, 8.2, 1.3, .7), (4.2, 11.0, 1.4, .6), (15.0, 9.0, 1.4, .7), (12.0, 3.9, 1.1, .5)):
         S.puddle(x, y, rx, ry, rng)
 
+    # Define the ground lights before render collects the SVG gradients.
+    pools = S.pool(cx + 2.6, cy + 2.6, 5.5, LABEL, .22) + S.pool(11.2, 4.6, 2.4, "#ffb35c", .25) + S.pool(17.2, 6.4, 2.4, "#ffb35c", .25)
     dfs, ground, body, glow = S.render(reflect_op=.6, wet_op=.2)
     defs.append(dfs)
-    pools = S.pool(cx + 2.6, cy + 2.6, 5.5, LABEL, .22) + S.pool(11.2, 4.6, 2.4, "#ffb35c", .25) + S.pool(17.2, 6.4, 2.4, "#ffb35c", .25)
     st_defs, st_css, st = iso.steam(S, 9.8, 10.4, 0, rng, n=8, rise=60, size=1.2, color="#c9bcff", peak=.22)
     defs.append(st_defs)
     lx1, lx2 = S.p(11.2 - .45, 4.6)[0], S.p(17.2 - .45, 6.4)[0]
@@ -268,11 +276,16 @@ def build(d):
     rain_css, rain = iso.pixel_rain(W, H, 170, rng, P, op=.08, lit=[(lx1 - 27, lx1 + 27, ly1, ly1 + 90, "#ffc27a"),
                                                                      (lx2 - 27, lx2 + 27, ly2, ly2 + 90, "#ffc27a")])
     sp_css, sp = iso.ground_fx(S, rng, 22, (0, 0, Dx, Dy))
-    defs.append(iso.dither_filter("px", W, H, P, RAMP, gain=4.2, gamma=.66))
+    defs.append(iso.pixel_filter())
     css += [rain_css, sp_css, st_css,
             ".live { animation: live 1.2s steps(2, jump-none) infinite alternate } @keyframes live { from { opacity: .2 } }",
             ".ripple { animation: rp 3s cubic-bezier(.37,0,.63,1) infinite alternate } @keyframes rp { to { transform: translateX(1px) } }"]
 
+    # Keep the glass clear over both the moving ticker and the rooftop digits.
+    covers = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="black"/>'
+                     for x, y, w, h in screens)
+    defs.append(f'<mask id="clear-glass" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}">'
+                f'<rect width="{W}" height="{H}" fill="white"/>{covers}</mask>')
     # the HUD
     hud = [ptext("EVERY LIT WINDOW IS A MERGED PR", 24, H - 112, 1.5, SOFT)]
     for i, (full, n) in enumerate(repos):
@@ -299,10 +312,10 @@ def build(d):
   <defs>{"".join(defs)}<clipPath id="ocard"><rect width="{W}" height="{H}" rx="10"/></clipPath>
     <clipPath id="ocol"><path d="{column}"/></clipPath></defs>
   <g clip-path="url(#ocard)">
-    <g filter="url(#px)">
-      <rect width="{W}" height="{H}" fill="{iso.PAGE}"/>
+    <rect width="{W}" height="{H}" fill="{iso.PAGE}"/>
+    <g shape-rendering="crispEdges" filter="url(#px)">
       {ground}{pools}{sp}{body}{st}{glow}
-      <g clip-path="url(#ocol)">{rain}</g>
+      <g clip-path="url(#ocol)" mask="url(#clear-glass)">{rain}</g>
     </g>
     {"".join(over)}
     {"".join(hud)}

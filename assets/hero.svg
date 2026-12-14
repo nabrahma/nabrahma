@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="580" viewBox="0 0 1000 580" role="img" aria-label="nabrahma. A kitchen at 3am that I built and rendered in 3D: an open fridge humming, a fan turning in the vent, dust in the light." xml:space="preserve">
-  <title>nabrahma. A kitchen at 3am that I built and rendered in 3D: an open fridge humming, a fan turning in the vent, dust in the light.</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="580" viewBox="0 0 1000 580" role="img" aria-label="nabrahma. Technical Artist · Game Programmer · QA Tester · 3D Artist · Creative Developer. A kitchen at 3am that I built and rendered in 3D: an open fridge humming, a fan turning in the vent, dust in the light." xml:space="preserve">
+  <title>nabrahma. Technical Artist · Game Programmer · QA Tester · 3D Artist · Creative Developer. A kitchen at 3am that I built and rendered in 3D: an open fridge humming, a fan turning in the vent, dust in the light.</title>
   <style>
     .m { font-family: ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace }
     
@@ -45,8 +45,12 @@
     .rec { animation: blink 2s steps(1) infinite }
     .cpu { opacity: 0; animation: cpu 12s steps(1) infinite }
     @keyframes cpu { 0% { opacity: 1 } 25% { opacity: 0 } 100% { opacity: 0 } }
-    .title { animation: rise 1.6s cubic-bezier(.2,.8,.2,1) .4s both }
-    @keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+    .small { display:none }
+    @media (max-width: 550px) {
+      .wide { display:none }
+      .small { display:inline }
+      .title { transform:translateY(-24px) }
+    }
     
     
     @media (prefers-reduced-motion: reduce) {
@@ -91,8 +95,11 @@
     <g opacity=".05"><rect class="grain" x="-100" y="-100" width="1200" height="780" fill="url(#grainp)"/></g></g>
     
     <g class="title m">
-      <text x="30" y="508" fill="#d5d8e6" font-size="28" font-weight="300" letter-spacing="1">nabrahma</text>
-      <text x="32" y="528" fill="#8b90aa" font-size="10.5" letter-spacing="2.2">TOOLS · TECH ART · SYSTEMS</text>
+      <text x="30" y="512" fill="#d5d8e6" font-size="28" font-weight="300" letter-spacing="1">nabrahma</text>
+      <g fill="#a1abc1" font-weight="400" letter-spacing=".9" style="text-transform:uppercase">
+        <text class="wide" x="32" y="528" font-size="8.25">Technical Artist · Game Programmer · QA Tester · 3D Artist · Creative Developer</text>
+        <text class="small" x="32" y="532" font-size="14.5">Technical Artist · Game Programmer · QA Tester<tspan x="32" dy="20">3D Artist · Creative Developer</tspan></text>
+      </g>
     </g>
     <g class="m" font-size="10" letter-spacing="1.5">
       <circle class="rec" cx="904" cy="50" r="3.2" fill="#d7dbe8"/>
@@ -114,7 +121,7 @@
     <rect y="552" width="1000" height="28" fill="#0a0b11"/><line x1="0" x2="1000" y1="552" y2="552" stroke="#262938"/>
     <g class="bar">
       <rect x="8" y="558" width="78" height="16" rx="3" fill="#d5d8e6"/><text x="47" y="570" text-anchor="middle" fill="#0a0b11" font-weight="700">nabrahma</text>
-      <text x="100" y="570" fill="#8b90aa">tools · technical art · systems</text>
+      <text x="100" y="570" fill="#8b90aa">kitchen · 3D environment</text>
       <text x="500.0" y="570" text-anchor="middle" fill="#4a4f6a">♪ the fridge hum, 3am</text>
       <text x="986" y="570" text-anchor="end" fill="#8b90aa">render · my own scene</text>
     </g>

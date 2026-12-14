@@ -1,11 +1,8 @@
 """
-The isometric pixel-art scenes for the profile: the four links as city
-blocks floating in the rain, and the six project rooms.
+The six isometric project rooms for the profile.
 
-Each scene is real geometry, built and lit with iso.py, then turned into
-square pixels by an SVG filter as it plays, on GitHub's own dark ground. Lettering is the
-5x7 dot font, drawn crisp on top. Motion is CSS transforms and opacity only,
-so it plays inside GitHub's <img>. No em or en dashes in visible text.
+iso.py lights the geometry and applies a limited colour palette. The 5x7
+lettering stays above the filter. CSS animations play inside GitHub images.
 """
 
 import math
@@ -13,8 +10,8 @@ import random
 
 import dotfont
 import iso
-from iso import (box, prism, cone, sphere, quad, figure, Node, facing_plane, n1,
-                 slab, lamp, ground_fx, board_top, board_side)
+from pixel_grid import IRON, IVY, RUST, PixelGrid
+from iso import box, prism, cone, sphere, quad, Node, n1, slab, lamp
 
 SINE = "cubic-bezier(.37,0,.63,1)"
 
@@ -57,161 +54,25 @@ def column(S, x0, y0, x1, y1, depth):
     return f"M{L[0]:.0f} 0H{R[0]:.0f}V{R[1]:.0f}L{B[0]:.0f} {B[1]:.0f}L{L[0]:.0f} {L[1]:.0f}Z"
 
 
-def pixel_doc(W, H, P, label, S, defs, css, scene_pre="", scene_post="", over="", rain="", col=None, rx=0,
-              reflect_op=.5, wet_op=.18, ramp=None, gain=4.0, gamma=.66):
-    """
-    The page's own dark ground, the scene printed as dithered dots P units apart, rain inside the
-    scene's own column, and crisp lettering on top.
-    """
+def pixel_doc(W, H, label, S, defs, css, scene_pre="", scene_post="", over="", rain="", col=None, rx=0,
+              reflect_op=.5, wet_op=.18):
+    """Keep type above the colour filter and clip rain to the diorama."""
     d, ground, body, glow = S.render(reflect_op=reflect_op, wet_op=wet_op)
-    defs = list(defs) + [d, iso.dither_filter("px", W, H, P, ramp, gain=gain, gamma=gamma)]
+    defs = list(defs) + [d, iso.pixel_filter()]
     clip = f'<clipPath id="col"><path d="{col}"/></clipPath>' if col else ""
-    card = f'<clipPath id="card"><rect width="{W}" height="{H}" rx="{rx}"/></clipPath>' if rx else ""
+    card = f'<clipPath id="card"><rect x="4" width="{W - 8}" height="{H}" rx="{rx}"/></clipPath>' if rx else ""
     rain_svg = f'<g clip-path="url(#col)">{rain}</g>' if col else rain
-    inner = (f'<g filter="url(#px)"><rect width="{W}" height="{H}" fill="{iso.PAGE}"/>{scene_pre}{ground}{body}{scene_post}{glow}'
+    inner = (f'<rect width="{W}" height="{H}" fill="{iso.PAGE}"/><g shape-rendering="crispEdges" filter="url(#px)">{scene_pre}{ground}{body}{scene_post}{glow}'
              f'{rain_svg}</g>{over}')
     if rx:
         inner = f'<g clip-path="url(#card)">{inner}</g>'
     return doc(W, H, label, "".join(defs) + clip + card, inner, "\n    ".join(c for c in css if c))
 
 
-def face_board(S, cx, cy, z0, bw, ph, face, glow, lift=.25, P=2):
-    """
-    A camera-facing board: its slab and face in the scene, and where its face
-    lands on screen (snapped to the pixel grid) for lettering drawn on top.
-    """
-    px_w = round(bw * 1.414 * S.s)
-    z1 = z0 + ph * bw / px_w
-    bd = Node((cx - bw * .36, cy - bw * .36, z0, cx + bw * .36, cy + bw * .36, z1))
-    board_top(bd, cx, cy, z1, bw, lift)
-    facing_plane(bd, cx, cy, z1, bw, face(px_w, ph), px_w, reflect=True, glow=glow)
-    board_side(bd, cx, cy, z0, z1, bw, lift)
-    S.add(bd)
-    x, y, w, h = iso.facing_rect(S, cx, cy, z1, bw, px_w, ph)
-    return iso.snap(x, P), iso.snap(y, P), w, h, z1
-
-
-# ------------------------------------------------------------------ the link signs
-
-LINK_W, LINK_H, LINK_P = 204, 150, 2
-
-TONES = {   # each block printed in its sign's colour, darkest first
-    "portfolio": [iso.PAGE, "#2c2e40", "#62667e", "#b4b8cc", "#f4f4fa"],
-    "linkedin": [iso.PAGE, "#16245a", "#2f52c0", "#7aa2ff", "#e2eaff"],
-    "itch.io": [iso.PAGE, "#3e0e20", "#981c36", "#ff5468", "#ffe2e6"],
-    "email": [iso.PAGE, "#0c3020", "#1e7e4c", "#3dff9a", "#dcffe9"],
-}
-
-SIGN = {   # board colour, lettering, frame, light it throws
-    "portfolio": ("#e9e8f0", "#111118", "#2a2a36", "#e6ecff"),
-    "linkedin": ("#060b1e", "#7aa2ff", "#1a2a66", "#4d7dff"),
-    "itch.io": ("#c81f3a", "#2a0610", "#5a0716", "#ff3e5e"),
-    "email": ("#04140b", "#3dff9a", "#0b4a2a", "#3dff9a"),
-}
-
-
-def link_tile(kind, i):
-    """One link as one floating city block with its sign, on black. Each is its own image so each stays a link."""
-    W, H, P = LINK_W, LINK_H, LINK_P
-    rng = random.Random(40 + i)
-    S = iso.Scene(11.5, W / 2, 62)
-    S.prefix = f"l{i}"
-    S.line_min = P
-    css, defs, over = [], [], []
-    slab(S, 0, 0, 6, 6)
-    S.wet.append([(0, 0, 0), (6, 0, 0), (6, 6, 0), (0, 6, 0)])
-    bg, ink, frame, light = SIGN[kind]
-    label = {"portfolio": "Portfolio", "linkedin": "LinkedIn", "itch.io": "itch.io", "email": "Email"}[kind]
-    word = {"portfolio": "PORTFOLIO", "linkedin": "LINKEDIN", "itch.io": "ITCH.IO", "email": "EMAIL"}[kind]
-    sub = {"portfolio": "WORK", "linkedin": "CONNECT", "itch.io": "PLAY", "email": "SAY HI"}[kind]
-
-    def face(w, h):
-        return (f'<rect width="{w}" height="{h}" fill="{bg}"/>'
-                f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" fill="none" stroke="{frame}" stroke-width="2"/>')
-
-    def sign(cx, cy, z0, legs_from):
-        tw = dotfont.width(word, P)
-        bw = (tw + 22) / (1.414 * S.s)
-        ph = 40
-        for t in (-.3, .3):
-            lx, ly = cx + t * bw / 1.414, cy - t * bw / 1.414
-            S.add(box(lx - .05, ly - .05, legs_from, lx + .05, ly + .05, z0, "#15141d"))
-        x, y, w, h, z1 = face_board(S, cx, cy, z0, bw, ph, face, .55 if kind != "portfolio" else .3, P=P)
-        over.append(ptext(word, iso.snap(x + (w - tw) / 2, P), y + 6, P, ink))
-        sw = dotfont.width(sub, 1)
-        over.append(ptext(sub, iso.snap(x + (w - sw) / 2, 1), y + 6 + 7 * P + 3, 1, ink, cls="sub", op=.8))
-        S.light((cx + 1.2, cy + 1.2, z0 + .4), light, 2.0, 5)
-
-    if kind == "portfolio":
-        # a gallery, lit warm inside, with a light box on its roof
-        g = S.add(box(.5, .5, 0, 3.2, 5.5, 2.4, "#3d3a52", top="#2a2838", edge=.12))
-        iso.windows(g, "right", .9, 5.1, .25, 2.0, 3, 1, ["#ffe7c4"] * 3, rng, at=3.2, gap=(.18, .1), reflect=True, glow=.35)
-        for a, c in ((1.25, "#5b4a6e"), (2.7, "#a2533f"), (4.15, "#3f6a78")):
-            g.face([(3.22, a + .5, 1.55), (3.22, a, 1.55), (3.22, a, .95), (3.22, a + .5, .95)], (1, 0, 0), "#000", emit=c, flat=True)
-        g.face([(1.4, 5.51, 1.5), (2.3, 5.51, 1.5), (2.3, 5.51, 0), (1.4, 5.51, 0)], (0, 1, 0), "#000", emit="#5a4536", flat=True)
-        S.add(box(1.0, 1.2, 2.4, 1.9, 2.0, 2.85, "#4a4860", edge=.12))
-        S.light((4.2, 3.0, 1.1), "#ffd9a8", 1.6, 4.2)
-        sign(1.9, 3.0, 2.8, 2.4)
-        S.add(figure(4.7, 4.7, 0, rng, "#3a3d5a", umbrella="clear"))
-        lamp(S, 5.3, 1.1, 2.4)
-        S.puddle(4.6, 3.4, 1.0, .55, rng)
-    elif kind == "linkedin":
-        t = S.add(box(.6, .6, 0, 3.2, 3.2, 4.3, "#2f3349", top="#232638", edge=.12))
-        for face_, at in (("right", 3.2), ("left", 3.2)):
-            lit = [rng.choice(["#bcd4ff", "#86aaff", None, None, None]) for _ in range(18)]
-            iso.windows(t, face_, .8, 3.0, .5, 4.0, 3, 6, lit, rng, at=at, gap=(.35, .45), reflect=True)
-        S.add(box(1.7, 1.7, 4.3, 1.78, 1.78, 5.1, "#15141d"))
-        bx, by = S.p(1.74, 1.74, 5.15)
-        over.append(f'<rect class="blink" x="{iso.snap(bx, P) - P}" y="{iso.snap(by, P) - P}" width="{P * 2}" height="{P * 2}" fill="#ff3b5c"/>')
-        S.add(box(4.5, 4.5, 0, 4.62, 4.62, 2.3, "#15141d", edge=.15))
-        sign(4.1, 4.1, 2.3, 2.3)
-        S.add(figure(5.1, 1.6, 0, rng, "#4c3a50", phone=True))
-        S.puddle(2.4, 4.6, 1.2, .6, rng)
-    elif kind == "itch.io":
-        a = S.add(box(.5, .5, 0, 3.4, 4.8, 2.6, "#3a2c3e", top="#2a2032", edge=.12))
-        a.face([(3.41, 4.2, 1.7), (3.41, 1.1, 1.7), (3.41, 1.1, .02), (3.41, 4.2, .02)], (1, 0, 0), "#000", emit="#3a0f2a", flat=True)
-        for k in range(4):   # the cabinets inside, screens lit
-            y0 = 1.35 + k * .72
-            a.face([(3.42, y0 + .45, 1.3), (3.42, y0, 1.3), (3.42, y0, .9), (3.42, y0 + .45, .9)], (1, 0, 0), "#000",
-                   emit=["#ff5fc8", "#7fe8ff", "#ffd36b", "#ff4d5e"][k], flat=True, reflect=True)
-        a.face([(3.41, 4.6, 2.55), (3.41, .7, 2.55), (3.41, .7, 2.4), (3.41, 4.6, 2.4)], (1, 0, 0), "#000",
-               emit="#ff3e8f", flat=True, glow=.9, reflect=True)
-        a.face([(.7, 4.81, 2.55), (3.2, 4.81, 2.55), (3.2, 4.81, 2.4), (.7, 4.81, 2.4)], (0, 1, 0), "#000",
-               emit="#ff3e8f", flat=True, glow=.9, reflect=True)
-        S.light((4.2, 2.6, 1.2), "#ff3e8f", 2.0, 4.5)
-        c = S.add(box(4.35, 1.9, 0, 4.85, 2.45, 1.55, "#1e1a2a", top="#141220", edge=.15))
-        c.face([(4.86, 2.38, 1.35), (4.86, 1.97, 1.35), (4.86, 1.97, .95), (4.86, 2.38, .95)], (1, 0, 0), "#000",
-               emit="#7fe8ff", flat=True, glow=.6, reflect=True)
-        sign(1.95, 2.65, 2.95, 2.6)
-        S.add(figure(5.2, 4.4, 0, rng, "#34425a"))
-        S.puddle(4.5, 3.6, 1.1, .6, rng)
-    else:
-        # a night kiosk, a post box, someone waiting under the green sign
-        k = S.add(box(1.0, 1.0, 0, 3.0, 3.6, 2.1, "#2a3434", top="#1d2526", edge=.12))
-        k.face([(3.01, 3.2, 1.6), (3.01, 1.4, 1.6), (3.01, 1.4, .7), (3.01, 3.2, .7)], (1, 0, 0), "#000", emit="#bfffd9", flat=True,
-               reflect=True, glow=.3)
-        k.face([(1.3, 3.61, 1.5), (2.2, 3.61, 1.5), (2.2, 3.61, 0), (1.3, 3.61, 0)], (0, 1, 0), "#0f1716")
-        S.light((3.6, 2.3, 1.2), "#7dffb4", 1.6, 4)
-        pb = S.add(box(4.0, 1.1, 0, 4.55, 1.6, 1.15, "#21346a", top="#2d4486", edge=.15))
-        pb.face([(4.56, 1.5, .95), (4.56, 1.2, .95), (4.56, 1.2, .88), (4.56, 1.5, .88)], (1, 0, 0), "#05070d")
-        sign(2.0, 2.3, 2.45, 2.1)
-        S.add(figure(4.4, 4.3, 0, rng, "#5a3f5e", umbrella="#2a6a72", phone=True))
-        lamp(S, 5.4, 1.1, 2.3, color="#ffc27a")
-        S.puddle(3.2, 4.8, 1.2, .55, rng)
-
-    rain_css, rain = iso.pixel_rain(W, H, 60, rng, P, op=.09)
-    sp_css, sp = ground_fx(S, rng, 7)
-    css += [rain_css, sp_css,
-            ".sub { animation: sub 2.4s steps(1, end) infinite } @keyframes sub { 60% { opacity: .25 } }",
-            ".blink { animation: bl 1.6s steps(1, end) infinite } @keyframes bl { 50% { opacity: .1 } }"]
-    return pixel_doc(W, H, P, label, S, defs, css, scene_post=sp, over="".join(over), rain=rain,
-                     col=column(S, 0, 0, 6, 6, .8), ramp=TONES[kind], gain=4.2)
-
-
 # ------------------------------------------------------------------ rooms
 
 def room(S, Dx, Dy, Hh, wall="#2a2740", wall2=None, floor="#221f30", cut="#3a3550", t=.28, depth=.45,
-         base="#151320", planks=None):
+         base="#151320", planks=None, pools=()):
     """
     A cutaway room: a floor slab and the two back walls, their cut tops and
     ends lit in the card's colour like a section drawing.
@@ -221,11 +82,24 @@ def room(S, Dx, Dy, Hh, wall="#2a2740", wall2=None, floor="#221f30", cut="#3a355
         k = planks
         y = k
         while y < Dy - 1e-6:
-            fl.line((0, y, 0), (Dx, y, 0), "#000000", .6, .18)
+            fl.line((0, y, 0), (Dx, y, 0), "#091317", 1.4, .53)
+            for x in range(1, int(Dx), 3):
+                joint = min(Dx-.1, x + (round(y/k) % 2) * .9)
+                fl.line((joint, y-k, 0), (joint, y, 0), "#091317", 1.4, .46)
             y += k
+    for x, y, radius, color, alpha in pools:
+        fl.raw(S.pool(x, y, radius, color, alpha))
     S.add(fl)
-    S.add(box(-t, 0, 0, 0, Dy, Hh, "#100e17", right=wall, top=cut, left=cut))
-    S.add(box(0, -t, 0, Dx, 0, Hh, "#100e17", left=wall2 or wall, top=cut, right=cut))
+    west = S.add(box(-t, 0, 0, 0, Dy, Hh, "#100e17", right=wall, top=cut, left=cut))
+    east = S.add(box(0, -t, 0, Dx, 0, Hh, "#100e17", left=wall2 or wall, top=cut, right=cut))
+    for wall_node, length, is_west in [(west, Dy, True), (east, Dx, False)]:
+        def at(a, height):
+            return (0, a, height) if is_west else (a, 0, height)
+        for join in range(1, int(length)):
+            wall_node.line(at(join, .2), at(join, Hh), "#0b1519", 1, .34)
+        for height in (.80, Hh-.2):
+            wall_node.line(at(0, height), at(length, height), "#081612", 2, .55)
+            wall_node.line(at(0, height+.07), at(length, height+.07), "#e7cea1", 1, .15)
     S.add(box(-t, -t, 0, 0, 0, Hh, "#100e17", top=cut))
     # skirting boards
     S.add(box(0, 0, 0, .06, Dy, .22, base))
@@ -247,22 +121,29 @@ def night_window(S, wall, a0, a1, z0, z1, rng, gid, px=34, tint="#1b2a58", city=
     a frame and a sill. Returns the node and the CSS for its rain.
     """
     w, h = round((a1 - a0) * px), round((z1 - z0) * px)
-    parts = [f'<linearGradient id="{gid}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05040c"/>'
+    parts = [f'<linearGradient id="{gid}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#182658"/>'
              f'<stop offset="1" stop-color="{tint}"/></linearGradient>',
              f'<rect width="{w}" height="{h}" fill="url(#{gid}s)"/>']
     if city:
+        parts.append(f'<circle cx="{w*.70}" cy="{h*.25}" r="7" fill="#ffeab2"/>'
+                     f'<circle cx="{w*.70-3}" cy="{h*.25-2}" r="6" fill="#182658"/>')
         x = -4
         r = random.Random(gid)
         while x < w:
-            bw, top = r.uniform(8, 20), r.uniform(h * .25, h * .7)
-            parts.append(f'<rect x="{n1(x)}" y="{n1(top)}" width="{n1(bw)}" height="{n1(h - top)}" fill="#0b0a18"/>')
+            bw, top = r.uniform(9, 18), r.uniform(h * .38, h * .78)
+            parts.append(f'<rect x="{n1(x)}" y="{n1(top)}" width="{n1(bw)}" height="{n1(h - top)}" fill="#0b132f"/>')
             for _ in range(int(bw * (h - top) / 40)):
-                parts.append(f'<rect x="{n1(x + r.uniform(1, bw - 2))}" y="{n1(r.uniform(top + 2, h - 2))}" width="1.4" height="1.4" '
+                parts.append(f'<rect x="{n1(x + r.uniform(1, bw - 2))}" y="{n1(r.uniform(top + 2, h - 2))}" width="2.4" height="2.4" '
                              f'fill="{r.choice(["#ffb860", "#ff5fc8", "#7fe8ff", "#5a4a8a"])}" opacity=".8"/>')
             x += bw + r.uniform(0, 4)
-    streaks = "".join(f"M{n1(rng.uniform(0, w))} {n1(rng.uniform(-h, h))}v{n1(rng.uniform(3, 8))}" for _ in range(int(w * h / 90)))
-    parts.append(f'<g class="{gid}r"><path d="{streaks}" stroke="#c8d4ff" stroke-opacity=".35" stroke-width=".7"/>'
-                 f'<path d="{streaks}" transform="translate(0 {h})" stroke="#c8d4ff" stroke-opacity=".35" stroke-width=".7"/></g>')
+        streaks = "".join(f"M{n1(rng.uniform(0, w))} {n1(rng.uniform(-h, h))}v{n1(rng.uniform(3, 8))}" for _ in range(int(w * h / 90)))
+        parts.append(f'<g class="{gid}r"><path d="{streaks}" stroke="#c8d4ff" stroke-opacity=".35" stroke-width=".7"/>'
+                     f'<path d="{streaks}" transform="translate(0 {h})" stroke="#c8d4ff" stroke-opacity=".35" stroke-width=".7"/></g>')
+    else:
+        leaves = PixelGrid(w, h, 71)
+        for u in range(1, w, 4):
+            leaves.ivy(u, 0, leaves.rng.randint(4, 14) + (u < 16) * 18, u > 12)
+        parts.extend([f'<rect width="{w}" height="{h}" fill="{tint}"/>', leaves.paths()])
     parts.append(f'<rect x="{n1(w / 2 - 1)}" width="2" height="{h}" fill="#0e0c16"/>'
                  f'<rect y="{n1(h * .45)}" width="{w}" height="2" fill="#0e0c16"/>'
                  f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" fill="none" stroke="#0e0c16" stroke-width="3"/>')
@@ -278,32 +159,22 @@ def night_window(S, wall, a0, a1, z0, z1, rng, gid, px=34, tint="#1b2a58", city=
         wall_plane(nd, "y", a0, z1, w, a1 - a0, svg)
         nd.add(box(a0 - .05, 0, z0 - .12, a1 + .05, .22, z0, "#2a2636", top="#3a3548"))
     S.add(nd)
-    return css
+    return css if city else ""
 
 
 CARD_P = 2.5
 
 
-RAMPS = {   # each card printed in its own colour family, darkest first (the first is the page)
-    "ps2cc": [iso.PAGE, "#2e0c2e", "#7e1444", "#d8306c", "#f2b4ec"],
-    "shortcircuit": [iso.PAGE, "#2e0812", "#76101e", "#e02434", "#fcdcde"],
-    "realworn": [iso.PAGE, "#4a2420", "#7a5aa6", "#4fae9c", "#dff2e8"],
-    "realdust": [iso.PAGE, "#1c2352", "#3a4a9e", "#8a9ae2", "#e8ecff"],
-    "swayfield": [iso.PAGE, "#12301e", "#2f6e48", "#6abf7a", "#e2ffd4"],
-    "realindex": [iso.PAGE, "#1a26a0", "#2b3bd8", "#8a96ff", "#f4f4ff"],
-}
-
-GAINS = {"ps2cc": 2.5, "shortcircuit": 4.0, "realworn": 1.15, "realdust": 3.3, "swayfield": 1.6, "realindex": 4.0}
-
-
-def card_doc(W, H, S, defs, css, over, label, name, tag, meta, ink, scene_post="", soft="#8f8aa8", gain=4.0,
+def card_doc(W, H, S, defs, css, over, label, name, tag, meta, ink, scene_post="", soft="#afc7cb",
              rain="", col=None):
     """A project card: the scene printed on the page colour, its name and tag in pixel type."""
-    colophon = (ptext(name.upper(), 18, H - 36, 2, ink)
-                + ptext(tag.upper(), 18, H - 17, 1.25, soft)
+    colophon = (ptext(name.upper(), 18, H - 40, 2.5, ink)
+                + ptext(tag.upper(), 18, H - 17, 1.45, soft)
                 + ptext(meta, W - 18 - dotfont.width(meta, 1.25), 16, 1.25, soft))
-    return pixel_doc(W, H, CARD_P, label, S, defs, css, scene_post=scene_post, over=over + colophon, rx=10,
-                     reflect_op=.45, wet_op=.12, ramp=RAMPS[name.lower()], gain=GAINS.get(name.lower(), gain),
+    # Open partway into the demo so the still frame shows the effect in use.
+    css.append("[class] { animation-delay: -3s }")
+    return pixel_doc(W, H, label, S, defs, css, scene_post=scene_post, over=over + colophon, rx=10,
+                     reflect_op=.45, wet_op=.12,
                      rain=rain, col=col)
 
 
@@ -314,21 +185,17 @@ def _ps2_char(S, x, y, k, T):
     A low-poly character on a turntable. Each attribute the menu changes has
     two versions; CSS swaps them at the moment the menu does.
     """
-    g = Node()
+    g = Node(layer=1)
     # (attribute, change time in s) in menu order
     sk = ("#e0b49a", "#9a6a52")
     jk = ("#b0203f", "#2e8c7e")
-    hz = 0.0
-
-    def two(attr, a, b):
-        a.wrap = f'class="{attr}0"'
-        b.wrap = f'class="{attr}1"'
-        g.add(a, b)
-
-    lz = .95 * k
-    for s in (-1, 1):   # boots and legs
-        g.add(box(x - .1 * k + s * .14 * k - .07 * k, y - .12 * k, hz, x - .1 * k + s * .14 * k + .13 * k, y + .16 * k, .2 * k, "#1a1418", edge=.12))
-        g.add(box(x - .1 * k + s * .14 * k - .06 * k, y - .08 * k, .2 * k, x - .1 * k + s * .14 * k + .12 * k, y + .1 * k, lz, "#262838", edge=.1))
+    # Keep the boots on top of the turntable as the build changes.
+    hz = .17
+    lz = hz + .95*k
+    for side in (-1, 1):
+        foot = x + side*.135*k
+        g.add(box(foot-.098*k, y-.12*k, hz, foot+.1*k, y+.17*k, hz+.2*k, "#201928", edge=.22))
+        g.add(box(foot-.085*k, y-.08*k, hz+.2*k, foot+.085*k, y+.1*k, lz, "#384361", edge=.13))
     tz = lz + .75 * k
     # jacket: build changes its width, jacket changes its colour
     for bi, wd in enumerate((.26, .34)):
@@ -367,11 +234,12 @@ def _ps2_char(S, x, y, k, T):
 def ps2cc():
     W, H, T = 590, 300, 10
     rng = random.Random(21)
-    S = iso.Scene(18, 305, 116, ambient="#2a2650", amb=.55)
+    S = iso.Scene(18, 329, 116, ambient="#2a2650", amb=.55)
     S.prefix = "p"
     css, defs = [], []
     Dx, Dy, Hh = 10, 7.5, 4.4
-    room(S, Dx, Dy, Hh, wall="#2b2846", wall2="#332d4e", floor="#3a1c2e", cut="#ecace8", planks=None)
+    room(S, Dx, Dy, Hh, wall="#2b2846", wall2="#332d4e", floor="#3a1c2e", cut="#ecace8", planks=.55,
+         pools=[(2.8, 3.4, 2.6, "#69f1c4", .3), (8.6, 3.2, 2.2, "#ffc36b", .22)])
     # a rug under the turntable
     S.add(quad([(3.6, 2.6, .005), (8.2, 2.6, .005), (8.2, 6.4, .005), (3.6, 6.4, .005)], (0, 0, 1), "#2a1430", layer=-1))
     # the CRT on its stand, the console beside it
@@ -403,7 +271,7 @@ def ps2cc():
     S.add(box(5.85, .3, .78, 6.65, 2.0, 1.0, "#efe9f3", edge=.15))
     poster = Node((6.4, 0, 1.8, 8.6, .05, 3.8))
     poster_svg = ('<rect width="66" height="60" fill="#120a1e"/><rect x="3" y="3" width="60" height="54" fill="#2a0f36"/>'
-                  f'<path d="{dotfont.dots("CC", 12, 9, 3.4, 2.8)}" fill="#ecace8"/>'
+                  f'<path d="{dotfont.dots("CC", 12, 9, 3.4, 3.4)}" fill="#ecace8"/>'
                   '<rect x="10" y="40" width="46" height="2" fill="#6fe3d0"/><rect x="10" y="45" width="30" height="2" fill="#6fe3d0" opacity=".6"/>')
     wall_plane(poster, "y", 6.6, 3.7, 66, 1.95, poster_svg)
     S.add(poster)
@@ -419,19 +287,23 @@ def ps2cc():
     S.add(prism(5.8, 4.5, 0, .16, 1.15, 12, "#1c1826", top="#2a2436", emit=None))
     ring = Node((4.6, 3.3, .16, 7.0, 5.7, .17))
     ring.face([(5.8 + 1.0 * math.cos(a), 4.5 + 1.0 * math.sin(a), .165) for a in [i * math.pi / 12 for i in range(24)]],
-              (0, 0, 1), "#000", emit="#ec6cc8", op=.35, glow=.6)
+              (0, 0, 1), "#000", emit="#ec6cc8", op=.27, glow=.34)
     S.add(ring)
     ch = _ps2_char(S, 5.8, 4.5, 1.55, T)
     S.light((7.6, 6.6, 3.0), "#ecace8", .9, 6)
 
+    decor = DetailLayer(S, W, H, 276)
+    decor.string_lights((0, 7.3, 4.13), (0, 0, 4.13), 7, ["#ffb664", "#f6799b", "#87d6ee"])
+    for j in range(4):
+        decor.ivy(*decor.at(.1, .6+j*.27, 4.1), 9+j*2)
     # the wireframe pass that sweeps the character after each change
     wire = S.outline(ch)
-    bx = S._ranges(ch.bbox())
-    y_top, y_bot = bx[2] + bx[0] * .5, bx[5] - bx[0] * .5
-    x0s, x1s = bx[0] - 4, bx[1] + 4
-    band = 20
+    x0, y0, z0, x1, y1, z1 = ch.bbox()
+    y_top, y_bot = S.p(x0, y0, z1)[1], S.p(x1, y1, z0)[1]
+    x0s, x1s = S.p(x0, y1)[0]-4, S.p(x1, y0)[0]+4
+    band = 12
     defs.append(f'<mask id="wm"><rect class="band" x="{n1(x0s)}" y="{n1(y_top - band)}" width="{n1(x1s - x0s)}" height="{band}" fill="#fff"/></mask>')
-    post = f'<g mask="url(#wm)"><path d="{wire}" fill="none" stroke="#ffe8fa" stroke-width="2.5" stroke-linejoin="round"/></g>'
+    post = f'<g mask="url(#wm)" opacity=".64" fill="none" stroke="#f5cce9" stroke-width="1.15" stroke-linejoin="round">{wire}</g>'
 
     # the creator menu, as the screen shows it, in the console's own type
     rows = [("HEAD", "04", "05"), ("HAIR", "11", "12"), ("JACKET", "07", "08"), ("SKIN", None, None), ("BUILD", None, None)]
@@ -473,12 +345,14 @@ def ps2cc():
     css += [show("h0s0", 0, 1), show("h1s0", 1, 7), show("h1s1", 7, T), show("h0s1", T, T),
             show("r0", 0, 3), show("r1", 3, T),
             show("j0b0", 0, 5), show("j1b0", 5, 9), show("j1b1", 9, T), show("j0b1", T, T)]
+    crt_keys = " ".join(f"{pct(2*r)} {{ transform: translateY({r*9}px) }}" for r in range(5))
+    css.append(f".sel2 {{ animation: sel2 {T}s steps(1,end) infinite }} @keyframes sel2 {{ {crt_keys} }}")
     css.append(".crt { animation: crt 4s steps(1, end) infinite } @keyframes crt { 50% { opacity: .85 } 52% { opacity: 1 } }")
     return card_doc(W, H, S, defs, css, "".join(hud),
                     "PS2CC. A PS2-era character creator for Unity, in isometric pixel art: a bedroom at night where the menu on the CRT "
                     "steps through head, hair, jacket, skin and build, and the character on the turntable rebuilds with each change "
                     "while a wireframe pass sweeps its low-poly mesh.",
-                    "PS2CC", "characters from another era.", "TRIS 12K / UNITY", "#ecace8", scene_post=post)
+                    "PS2CC", "character creator for Unity", "TRIS 12K / UNITY", "#ecace8", scene_post=decor.svg()+post)
 
 
 # ------------------------------------------------------------------ ShortCircuit
@@ -486,11 +360,12 @@ def ps2cc():
 def shortcircuit():
     W, H, T = 400, 300, 14
     rng = random.Random(5)
-    S = iso.Scene(20, 196, 120, ambient="#2a2240", amb=.5)
+    S = iso.Scene(20, 196, 128, ambient="#2a2240", amb=.5)
     S.prefix = "s"
     css, defs = [], []
     Dx, Dy, Hh = 7, 6, 4.0
-    room(S, Dx, Dy, Hh, wall="#231d2e", wall2="#2a2234", floor="#1c1822", cut="#ff4d5e", planks=.5)
+    room(S, Dx, Dy, Hh, wall="#231d2e", wall2="#2a2234", floor="#1c1822", cut="#ff4d5e", planks=.5,
+         pools=[(2.8, 3.4, 2.6, "#ff5251", .42)])
     # the desk along the left wall, a red strip under it
     desk = box(0, .8, .9, 1.7, 5.4, 1.0, "#2c2630", top="#3a3240", edge=.18)
     desk.face([(1.71, 5.3, .88), (1.71, .9, .88), (1.71, .9, .84), (1.71, 5.3, .84)], (1, 0, 0), "#000", emit="#ff2a44", flat=True, glow=.9)
@@ -555,8 +430,15 @@ def shortcircuit():
                  (0, 1, 0), "#000", emit=["#22c08a", "#ff4d5e"][k % 2], flat=True, cls=f"led{k % 3}")
     S.add(srv)
     S.add(box(5.9, 5.0, 0, 6.5, 5.6, .55, "#3a2a2a", edge=.15))
-    for a in range(5):
-        S.add(cone(6.2 + .2 * math.cos(a * 1.3), 5.3 + .2 * math.sin(a * 1.3), .55, 1.3 + .1 * a, .25, 4, "#1f4a3a", rot=a))
+    decor = DetailLayer(S, W, H, 102)
+    decor.plant((6.2, 5.3, .55), 11)
+    decor.ivy(*decor.at(5.65, 0, 3.45), 13)
+    # A short task light and a few rows of keycaps.
+    x, y = decor.at(.35, 2.6, 2.94)
+    decor.line((x-7, y+3), (x+7, y-4), "#ffceb3")
+    for j in range(8):
+        for i in range(3):
+            decor.dot(*decor.at(.59+i*.15, 2.26+j*.2, 1.07), "#b17a89" if i<2 else "#f99783")
     st_defs, st_css, st = iso.steam(S, 1.2, 1.4, 1.32, rng, n=5, cls="mst", color="#ffd0d6", dur=4, rise=22, size=.5, peak=.3)
     defs.append(st_defs)
     # timeline: the session plays out, then the four proofs
@@ -582,7 +464,7 @@ def shortcircuit():
                     "ShortCircuit. A live trading engine, in isometric pixel art: a desk at 3am where one session plays out on the "
                     "monitor, a stock stretching far above VWAP, rejecting at the high, then breaking its trigger to arm a short, and "
                     "only then are setup, fill, stop and state each proved.",
-                    "ShortCircuit", "proves it, or it doesn't trade.", "NSE / LIVE", RED, scene_post=st)
+                    "ShortCircuit", "rule-based trading", "NSE / LIVE", RED, scene_post=decor.svg()+st)
 
 
 # ------------------------------------------------------------------ RealWorn
@@ -593,7 +475,7 @@ def _wear_face(gid, w, h, strokes, T, shade, light=None):
     eats holes through the paint, and smaller ones through the primer, so a
     rim of primer is left around every patch of brick.
     """
-    BR, MORTAR, PRIMER, PAINT = "#6a3228", "#24181a", "#7a5aa6", "#4fae9c"
+    BR, MORTAR, PRIMER, PAINT = "#6a3228", "#24181a", "#5a4a7b", "#286573"
     pct = lambda s: f"{100 * s / T:.2f}%"
     defs = (f'<pattern id="{gid}b" width="20" height="10" patternUnits="userSpaceOnUse">'
             f'<rect width="20" height="10" fill="{MORTAR}"/><rect x="0" y="0" width="17.5" height="7.5" fill="{BR}"/>'
@@ -606,7 +488,7 @@ def _wear_face(gid, w, h, strokes, T, shade, light=None):
         holes_paint.append(f'<circle class="{cls}" cx="{n1(x)}" cy="{n1(y)}" r="{n1(r)}" fill="#000"/>')
         holes_primer.append(f'<circle class="{cls}" cx="{n1(x)}" cy="{n1(y)}" r="{n1(r * .62)}" fill="#000"/>')
         css.append(f".{cls} {{ transform-box: fill-box; transform-origin: center; animation: {cls} {T}s {SINE} infinite }}"
-                   f"@keyframes {cls} {{ 0%, {pct(t)} {{ transform: scale(0) }} {pct(min(t + .5, T * .9))} {{ transform: scale(1) }} "
+                   f"@keyframes {cls} {{ 0%, {pct(t)} {{ transform: scale(0) }} {pct(min(t + .12, T * .9))} {{ transform: scale(1) }} "
                    f"{pct(T * .94)} {{ transform: scale(1) }} 100% {{ transform: scale(0) }} }}")
     defs += (f'<mask id="{gid}mp" maskUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}"><rect width="{w}" height="{h}" fill="#fff"/>{"".join(holes_paint)}</mask>'
              f'<mask id="{gid}mr" maskUnits="userSpaceOnUse" x="0" y="0" width="{w}" height="{h}"><rect width="{w}" height="{h}" fill="#fff"/>{"".join(holes_primer)}</mask>')
@@ -619,7 +501,8 @@ def _wear_face(gid, w, h, strokes, T, shade, light=None):
     svg = (f'<defs>{defs}</defs><rect width="{w}" height="{h}" fill="url(#{gid}b2)"/>'
            f'<rect width="{w}" height="{h}" fill="{PRIMER}" mask="url(#{gid}mr)"/>'
            f'<rect width="{w}" height="{h}" fill="{PAINT}" mask="url(#{gid}mp)"/>'
-           f'<rect width="{w}" height="{h}" fill="#000" opacity="{shade}"/>{lit}')
+           f'<rect width="{w}" height="{h}" fill="#000" opacity="{shade}"/>{lit}'
+           f'<rect width="{w}" height="{h}" fill="url(#grain)"/>')
     return svg, css
 
 
@@ -634,10 +517,50 @@ def _brush_path(rng, x0, x1, y0, y1, t0, t1, n=16):
     return out
 
 
+class DetailLayer(PixelGrid):
+    """Place two-unit pixels on the same projection as the solid geometry."""
+    def __init__(self, scene, width, height, seed):
+        super().__init__(width//2, height//2, seed)
+        self.scene = scene
+
+    def at(self, *xyz):
+        return tuple(round(v/2) for v in self.scene.p(*xyz))
+
+    def plant(self, position, size):
+        """Pairs of curved leaves with lit edges over a shaded pot."""
+        x, y = self.at(*position)
+        r = self.rng
+        self.rect(x-4, y-1, 9, 2, RUST[2])
+        for n in range(15):
+            side = 1 if n%2 else -1
+            tip = x + side*r.randint(3, size)
+            top = y - r.randint(4, size+2)
+            mid = x+(tip-x)//2, top-r.randint(1, 5)
+            self.line((x, y), mid, IVY[2])
+            self.line(mid, (tip, top), IVY[3])
+            self.line((mid[0], mid[1]+1), (tip, top+1), IVY[2])
+            self.dot(mid[0], mid[1], IVY[4])
+
+    def string_lights(self, start, end, sag, colors):
+        x1, y1 = self.at(*start)
+        x2, y2 = self.at(*end)
+        self.cable(x1, y1, x2, y2, sag)
+        for i in range(1, 10):
+            t = i/10
+            x = round(x1+(x2-x1)*t)
+            y = round(y1+(y2-y1)*t+4*sag*t*(1-t))
+            self.rect(x, y, 1, 2, IRON[1])
+            self.rect(x, y+2, 2, 2, colors[i % len(colors)])
+            self.dot(x, y+2, "#fff6d9")
+
+    def svg(self):
+        return f'<g transform="scale(2)">{self.paths()}</g>'
+
+
 def realworn():
     W, H, T = 400, 300, 9
     rng = random.Random(8)
-    S = iso.Scene(18, 190, 150, ambient="#2a2a48", amb=.6)
+    S = iso.Scene(18, 167, 136, ambient="#2a2a48", amb=.6)
     S.prefix = "w"
     S.line_min = CARD_P
     css, defs, over = [], [], []
@@ -651,10 +574,12 @@ def realworn():
     S.add(box(.6, .4, Bz, 1.8, 1.5, Bz + .7, "#4a4a58", edge=.12))
     S.add(box(2.4, 1.6, Bz, 2.8, 2.0, Bz + .5, "#3a3a48", edge=.12))
     k = 24   # content px per world unit on the walls
-    wl, hl = round(Bx + 1) * k, round(Bz * k)
-    wr, hr = round(By + 1) * k, hl
-    left_svg, c1 = _wear_face("wl", wl, hl, _brush_path(rng, 30, wl - 40, 24, hl - 30, .4, 3.8), T, .08, (wl * .7, 20, "#ffc27a"))
-    right_svg, c2 = _wear_face("wr", wr, hr, _brush_path(rng, 24, wr - 30, 30, hr - 26, 3.9, 7.4), T, .1)
+    wl, hl = round((Bx + 1) * k), round(Bz * k)
+    wr, hr = round((By + 1) * k), hl
+    pts = _brush_path(rng, 28, wl - 33, 32, hl - 26, .4, 3.8)
+    right_pts = _brush_path(rng, 18, wr - 24, 24, hr - 36, 3.9, 7.4)
+    left_svg, c1 = _wear_face("wl", wl, hl, pts, T, .12, (wl * .7, 42, "#ffbd63"))
+    right_svg, c2 = _wear_face("wr", wr, hr, right_pts, T, .26)
     css += c1 + c2
     wall = Node((-1, -1, 0, Bx + .02, By + .02, Bz))
     wall.plane((-1, By + .012, Bz), (1 / k, 0, 0), (0, 0, -1 / k), left_svg)
@@ -665,42 +590,59 @@ def realworn():
     wall.face([(.97, By + .025, 4.3), (1.03, By + .025, 4.3), (1.03, By + .025, 3.5), (.97, By + .025, 3.5)], (0, 1, 0), "#1a1420")
     S.add(wall)
     # the brush itself, a ring riding the wall
-    pts = _brush_path(random.Random(8), 30, wl - 40, 24, hl - 30, .4, 3.8)
-    pct = lambda s: f"{100 * s / T:.2f}%"
-    keys = " ".join(f"{pct(t)} {{ transform: translate({n1(x)}px, {n1(y)}px) }}" for x, y, _, t in pts[::2])
-    ring = Node((-1, By, 0, Bx, By + .05, Bz))
-    ring.plane((-1, By + .02, Bz), (1 / k, 0, 0), (0, 0, -1 / k),
-               f'<g class="brl"><circle r="13" fill="none" stroke="#fff6e0" stroke-width="3"/><circle r="2.5" fill="#fff6e0"/></g>')
-    S.add(ring)
-    rkeys = " ".join(f"{pct(t)} {{ transform: translate({n1(x)}px, {n1(y)}px) }}"
-                     for x, y, _, t in _brush_path(random.Random(8), 24, wr - 30, 30, hr - 26, 3.9, 7.4)[::2])
-    ring2 = Node((Bx, -1, 0, Bx + .05, By, Bz))
-    ring2.plane((Bx + .02, By, Bz), (0, -1 / k, 0), (0, 0, -1 / k),
-                f'<g class="brr"><circle r="13" fill="none" stroke="#fff6e0" stroke-width="3"/><circle r="2.5" fill="#fff6e0"/></g>')
-    S.add(ring2)
-    css += [f".brl {{ animation: brl {T}s linear infinite }} @keyframes brl {{ 0% {{ opacity: 0; transform: translate({n1(pts[0][0])}px, {n1(pts[0][1])}px) }} {keys} {pct(3.85)} {{ opacity: 1 }} {pct(3.9)}, 100% {{ opacity: 0 }} }}",
-            f".brr {{ animation: brr {T}s linear infinite; opacity: 0 }} @keyframes brr {{ 0%, {pct(3.85)} {{ opacity: 0 }} {pct(3.9)} {{ opacity: 1 }} {rkeys} {pct(7.45)} {{ opacity: 1 }} {pct(7.5)}, 100% {{ opacity: 0 }} }}"]
+    # Use the very same dabs, timing and wall projection as the paint masks.
+    for cls, points, origin, axis in [
+        ("brl", pts, (-1, By+.02, Bz), (1/k, 0, 0)),
+        ("brr", right_pts, (Bx+.02, By, Bz), (0, -1/k, 0)),
+    ]:
+        ring = Node(wall.bbox(), layer=1)
+        ring.plane(origin, axis, (0, 0, -1/k),
+                   f'<g class="{cls}"><circle r="12" fill="none" stroke="#fff6e0" stroke-width="2"/><circle r="2" fill="#fff6e0"/></g>')
+        S.add(ring)
+        keys = []
+        for x, y, _, t in points:
+            keys.append(f"{100*t/T:.2f}% {{ opacity:1; transform:translate({n1(x)}px,{n1(y)}px) }}")
+        start, end = points[0][3], points[-1][3]
+        css.append(f".{cls} {{ animation:{cls} {T}s linear infinite; opacity:0 }} "
+                   f"@keyframes {cls} {{ 0%, {100*(start-.01)/T:.2f}% {{ opacity:0 }} "
+                   + " ".join(keys) + f" {100*(end+.01)/T:.2f}%, 100% {{ opacity:0 }} }}")
     # the alley: a sconce, a drainpipe, a bin and bags, a puddle
     sc = box(2.6, By, 3.0, 3.0, By + .2, 3.3, "#1c1a22", emit={"top": "#ffe2b0"}, glow=.7, reflect=True)
     S.add(sc)
     S.light((2.8, By + .8, 2.8), "#ffc27a", 1.5, 4.5)
-    S.add(prism(Bx + .18, 1.0, 0, Bz - .1, .1, 6, "#2c2a36"))
+    S.add(prism(Bx + .18, .17, 0, Bz - .1, .1, 6, "#2c2a36"))
     S.add(box(Bx + .5, -.6, 0, Bx + 1.9, .5, 1.15, "#1f4a44", top="#2a5e56", edge=.12))
     S.add(box(Bx + .42, -.68, 1.15, Bx + 1.98, .58, 1.25, "#173a36", edge=.12))
     for (x, y, r) in ((Bx + 1.1, 1.0, .4), (Bx + .7, 1.6, .33), (1.2, By + .6, .38)):
         S.add(sphere(x, y, r * .6, r, "#16161c", rings=4, segs=8, rz=r * .65))
-    S.add(box(.4, By, 1.1, 1.4, By + .35, 1.55, "#5a5a66", edge=.12))   # an AC unit
+    ac = box(.4, By, .3, 1.4, By+.35, .82, "#5a5a66", edge=.12)
+    for z in (.4, .54, .68):
+        ac.line((.51, By+.36, z), (1.27, By+.36, z), "#161c2e", 1.3)
+    S.add(ac)
     S.puddle(5.6, 4.6, 1.2, .6, rng)
     S.puddle(2.2, 5.6, 1.0, .45, rng)
     rain_css, rain = iso.pixel_rain(W, H, 70, rng, CARD_P, op=.1)
     css.append(rain_css)
-    legend = "".join(f'<rect x="{W - 104}" y="{38 + i * 15}" width="8" height="8" fill="{c}"/>' + ptext(n, W - 90, 38.5 + i * 15, 1.25, "#c9c2d6")
-                     for i, (n, c) in enumerate((("PAINT", "#4fae9c"), ("PRIMER", "#7a5aa6"), ("BRICK", "#7a3a2e"))))
+    legend = "".join(f'<rect x="{W - 96}" y="{38 + i * 15}" width="8" height="8" fill="{c}"/>' + ptext(n, W - 82, 38.5 + i * 15, 1.25, "#c9c2d6")
+                     for i, (n, c) in enumerate((("PAINT", "#286573"), ("PRIMER", "#5a4a7b"), ("BRICK", "#7a3a2e"))))
+    growth = DetailLayer(S, W, H, 38)
+    for j in range(12):
+        growth.ivy(*growth.at(-.85+j*.19, By, Bz+.3), growth.rng.randint(3, 18))
+    for j in range(8):
+        growth.ivy(*growth.at(Bx, -.8+j*.18, Bz+.3), growth.rng.randint(4, 14), True)
+    for j in range(8):
+        growth.grass(*growth.at(Bx+.4, 1.92+j*.22, 0), 8, False)
+        growth.grass(*growth.at(-.76+j*.12, By+.4, 0), 6, False)
+    # Roof vents, conduits and the small safety light on the service entry.
+    for j in range(4):
+        growth.line(growth.at(.75, .55+j*.24, Bz+.71), growth.at(1.62, .55+j*.24, Bz+.71), IRON[3])
+    growth.line(growth.at(Bx+.02, .45, 2.24), growth.at(Bx+.02, 1.68, 2.24), "#f7ba6c")
+    growth.line(growth.at(Bx+.02, .59, .14), growth.at(Bx+.02, 1.65, .14), IRON[3])
     return card_doc(W, H, S, defs, css, legend,
                     "RealWorn. Paintable wear for Blender, in isometric pixel art: a building corner in the rain where a brush "
                     "scrubs through the teal paint and the purple primer under it, down to the brick, leaving a rim of primer "
                     "around every worn patch.",
-                    "RealWorn", "wear, painted on.", "LAYER / REVEAL", "#dff2e8", rain=rain, col=column(S, -1, -1, 7.2, 6.6, .7))
+                    "RealWorn", "paint surface wear", "LAYER / REVEAL", "#dff2e8", scene_post=growth.svg(), rain=rain, col=column(S, -1, -1, 7.2, 6.6, .7))
 
 
 # ------------------------------------------------------------------ RealDust
@@ -711,26 +653,30 @@ AGES = ["NEW", "WEEKS", "MONTHS", "YEARS", "ABANDONED"]
 def realdust():
     W, H, T = 590, 300, 10
     rng = random.Random(12)
-    S = iso.Scene(18, 312, 118, ambient="#26284a", amb=.55)
+    S = iso.Scene(18, 312, 118, ambient="#2d326a", amb=.58)
     S.prefix = "d"
     S.line_min = CARD_P
     css, defs = [], []
     Dx, Dy, Hh = 10, 7.5, 4.4
-    room(S, Dx, Dy, Hh, wall="#2b2a3c", wall2="#33304a", floor="#2c2630", cut="#a9b4e8", planks=.5)
+    room(S, Dx, Dy, Hh, wall="#24283c", wall2="#2f3553", floor="#312834", cut="#a6b7dc", planks=.5,
+         pools=[(5.8, 3.6, 3.1, "#879bff", .24), (4.8, 4.6, 2.6, "#ffa14a", .44)])
     DUST = ("du", "#b8b4c8")
     # dust on the floor too, a big quad over the boards
     S.add(quad([(0, 0, .004), (Dx, 0, .004), (Dx, Dy, .004), (0, Dy, .004)], (0, 0, 1), "#b8b4c8", layer=-1, op=1.0))
     S.nodes[-1].parts[0][1]["cls"] = "duf"
     S.nodes[-1].parts[0][1]["flat"] = True
     # a bookcase on the left wall
-    S.add(box(0, .6, 0, .9, 3.4, 3.6, "#3a2a26", top="#4a3630", edge=.1, dust=DUST))
+    S.add(box(0, .6, 0, .08, 3.4, 3.6, "#261f1b"))
+    for y in (.6, 3.3):
+        S.add(box(.08, y, 0, .9, y+.1, 3.6, "#553429"))
+    S.add(box(0, .6, 3.6, .9, 3.4, 3.72, "#684e30", dust=DUST))
     for z in (.9, 1.8, 2.7):
         S.add(box(.05, .7, z, .85, 3.3, z + .08, "#2a1e1c"))
         y = .75
         while y < 3.2:
             w = rng.uniform(.1, .18)
             S.add(box(.15, y, z + .08, .8, y + w, z + .08 + rng.uniform(.45, .7),
-                      rng.choice(["#5a3a3a", "#3a4a5a", "#6a5a3a", "#3a5a4a", "#4a3a5a"]), dust=DUST))
+                      rng.choice(["#bd5d43", "#698896", "#dbb76f", "#6a9970", "#743127"]), dust=DUST))
             y += w + .02
     # boxes stacked in the corner, a trunk under the window
     S.add(box(.4, 4.2, 0, 1.6, 5.4, .9, "#7a5a3a", edge=.1, dust=DUST))
@@ -749,23 +695,49 @@ def realdust():
     for lx, ly in ((4.25, 4.05), (5.25, 4.05), (4.25, 5.05), (5.25, 5.05)):
         S.add(box(lx, ly, 0, lx + .08, ly + .08, .85, "#2a1a14"))
     S.add(prism(4.8, 4.6, .95, 1.6, .05, 6, "#2a2420"))
-    S.add(cone(4.8, 4.6, 1.5, 1.95, .4, 8, "#c8a878"))
+    S.add(cone(4.8, 4.6, 1.5, 1.95, .4, 8, "#c8a878", emit="#ffb659", glow=.8))
+    S.light((4.8, 4.6, 1.48), "#ff983f", 1.85, 3.6)
     S.add(box(4.35, 4.15, .95, 4.75, 4.5, 1.05, "#5a4a3a", dust=DUST))   # a book left open
     # a dust sheet over something tall
-    S.add(box(8.0, .4, 0, 9.6, 1.8, 2.2, "#9a96a8", top="#aaa6b8", edge=.15, dust=DUST))
+    sheet = box(8.0, .4, 0, 9.6, 1.8, 2.2, "#757896", top="#9496ab", edge=.15, dust=DUST)
+    for x in (8.22, 8.65, 9.28):
+        sheet.line((x, 1.8, 2.1), (x-.1, 1.8, .2), "#17234c", 3, .28)
+    S.add(sheet)
     S.add(box(7.9, .3, 0, 9.7, 1.9, .25, "#8a8698", dust=DUST))
-    # the window, moonlight falling through it to the floor
-    css.append(night_window(S, "y", 4.0, 5.8, 2.0, 3.6, rng, "dw", tint="#1a2450", city=False))
-    S.light((5.4, 2.2, 1.0), "#9fb2ff", 1.6, 5.5)
-    beam = [S.p(4.0, 0, 3.6), S.p(5.8, 0, 3.6), S.p(7.2, 4.4, 0), S.p(5.4, 4.4, 0)]
-    beam2 = [S.p(4.0, 0, 2.0), S.p(5.8, 0, 2.0), S.p(6.4, 2.0, 0), S.p(4.6, 2.0, 0)]
-    shaft = (f'<path d="M{"L".join(f"{n1(x)} {n1(y)}" for x, y in beam)}Z" fill="#c8d4ff" opacity=".08"/>'
-             f'<path d="M{"L".join(f"{n1(x)} {n1(y)}" for x, y in beam2)}Z" fill="#c8d4ff" opacity=".06"/>')
+    # A brass clock and two faded prints on the shadowed attic walls.
+    clock = Node((1.2, 0, 2.1, 2.6, .07, 3.5))
+    wall_plane(clock, "y", 1.2, 3.5, 30, 1.4,
+               '<circle cx="15" cy="15" r="14" fill="#b38c5e"/>'
+               '<circle cx="15" cy="15" r="12" fill="#131c35"/>'
+               '<path d="M15 5v3M5 15h3M15 22v3M22 15h3M15 8v7h7" stroke="#eed6a1" stroke-width="2" fill="none"/>')
+    S.add(clock)
+    for j, ink in enumerate(("#b37258", "#528495")):
+        y = 4.05 + j*1.24
+        print_frame = Node((0, y, 2.12, .06, y+1.05, 3.54))
+        wall_plane(print_frame, "x", y+1.05, 3.54, 26, 1.05,
+                   '<rect width="26" height="34" fill="#7e6d63"/>'
+                   '<rect x="2" y="2" width="22" height="30" fill="#1c2841"/>'
+                   f'<path d="M4 26L12 11L19 21L22 16V28H4Z" fill="{ink}"/>'
+                   '<path d="M16 6h4v4h-4Z" fill="#e6c992"/>')
+        S.add(print_frame)
+    # Project the four panes along parallel rays onto the boards.
+    night_window(S, "y", 4.0, 5.8, 2.0, 3.6, rng, "dw", tint="#a7cdff", city=False)
+    S.light((5.4, 2.2, 1.0), "#82b9ff", 2, 5.8)
+    shaft = ""
+    for x in (4.0, 4.96):
+        for z in (2, 2.86):
+            corners = [(x, z), (x+.84, z), (x+.84, z+.74), (x, z+.74)]
+            landing = [(u+.48*v, 1.55*v, .01) for u, v in corners]
+            pane = Node((0, 0, 0, Dx, Dy, .01), layer=-1)
+            pane.raw(f'<path d="{S.path(landing)}" fill="#badcff" opacity=".48"/>')
+            S.add(pane)
+            beam = [(x, 0, z+.74), (x+.84, 0, z+.74), landing[2], landing[3]]
+            shaft += f'<path d="{S.path(beam)}" fill="#93c7ff" opacity=".1"/>'
     motes = []
     for i in range(22):
         f = rng.random()
-        x0, y0 = S.p(4.0 + 1.8 * rng.random() + 2.2 * f, 2.6 * f, 3.4 - 3.0 * f)
-        motes.append(f'<rect class="mo" x="{n1(x0)}" y="{n1(y0)}" width="2.5" height="2.5" fill="#e8ecff" '
+        x0, y0 = S.p(4.0 + 1.8 * rng.random() + 1.6 * f, 5.0 * f, 3.4 - 3.0 * f)
+        motes.append(f'<rect class="mo" x="{n1(x0)}" y="{n1(y0)}" width="2.5" height="2.5" fill="#fff6ca" '
                      f'style="animation-delay:{-rng.uniform(0, 6):.1f}s;animation-duration:{rng.uniform(5, 8):.1f}s"/>')
     # cobwebs in the top corners
     def web(cx, cy, cz, a, size=1.4):
@@ -791,6 +763,12 @@ def realdust():
             f".cw {{ animation: cw {T}s steps(1, end) infinite }} @keyframes cw {{ 0% {{ opacity: 0 }} {pct(6)} {{ opacity: .45 }} {pct(8)} {{ opacity: .8 }} }}",
             ".mo { animation: mo 6s linear infinite } @keyframes mo { 0% { transform: translate(0,0); opacity: 0 } 20% { opacity: .8 } "
             "100% { transform: translate(14px,-10px); opacity: 0 } }"]
+    decor = DetailLayer(S, W, H, 18)
+    for x, y, z, w in [(.5, 5.4, .9, 1.1), (.5, 5.3, 1.6, .9), (.3, 6.9, .7, .9), (3.6, 1.35, 1.02, 2.4)]:
+        decor.line(decor.at(x, y, z), decor.at(x+w, y, z), "#be8f61")
+        u, v = decor.at(x+w/2, y, z-.18)
+        decor.rect(u-1, v, 3, 3, "#ae8551")
+        decor.dot(u, v+1, IRON[0])
     # the Age control
     AX, AY = 18, 16
     hud = [ptext("AGE", AX, AY, 1.5, "#a9b4e8"),
@@ -806,7 +784,7 @@ def realdust():
                     "RealDust. Dust for Blender, in isometric pixel art: an attic at night, moonlight through the window. The Age "
                     "control steps from new to weeks, months, years and abandoned, and dust settles on every face that looks up: "
                     "the shelves, the books, the boxes, the chair, the table and the floor, and cobwebs fill the corners.",
-                    "RealDust", "time, settled.", "DUSTINESS / AGE", "#a9b4e8", scene_post=shaft + webs + "".join(motes))
+                    "RealDust", "procedural dust", "DUSTINESS / AGE", "#a9b4e8", scene_post=decor.svg()+shaft + webs + "".join(motes))
 
 
 # ------------------------------------------------------------------ Swayfield
@@ -834,15 +812,33 @@ def swayfield():
     S.add(box(.17, 1.1, .55, .25, 7.4, .65, "#4a3a2c"))
     lamp(S, .9, .9, 2.9, arm=(.45, .45))
     # the wind gizmo: an arrow over the field, pointing where the gusts go
-    gz = Node((4.0, 1.4, 3.1, 6.8, 2.2, 3.5))
-    gz.add(box(4.0, 1.7, 3.2, 6.0, 1.9, 3.36, "#ffd36b", edge=.2))
-    gz.add(cone(6.25, 1.8, 3.28, 3.28, .01, 3, "#ffd36b"))
-    S.add(gz)
-    head = Node((6.0, 1.4, 3.1, 6.9, 2.2, 3.5))
-    head.face([(6.0, 1.45, 3.36), (6.8, 1.8, 3.36), (6.0, 2.15, 3.36)], (0, 0, 1), "#ffe49a", flat=True)
-    head.face([(6.0, 2.15, 3.36), (6.8, 1.8, 3.36), (6.8, 1.8, 3.2), (6.0, 2.15, 3.2)], (.4, .9, 0), "#c8a040", flat=True)
-    S.add(head)
-
+    arrow = Node((5.1, 2.6, 4, 7.7, 3.4, 4.1))
+    arrow.face([(5.1, 2.9, 4.1), (6.8, 2.9, 4.1), (6.8, 2.58, 4.1),
+                (7.7, 3, 4.1), (6.8, 3.42, 4.1), (6.8, 3.1, 4.1), (5.1, 3.1, 4.1)],
+               (0, 0, 1), "#ffcf69", flat=True)
+    S.add(arrow)
+    poles = DetailLayer(S, W, H, 93)
+    sockets = []
+    for x in (1.6, 11.15):
+        u, v = poles.at(x, .3, 0)
+        top = v-44
+        sockets.append((u, top))
+        poles.rect(u-1, top, 3, 44, RUST[1])
+        poles.rect(u+1, top, 1, 44, RUST[3])
+        poles.rect(u-6, top+2, 13, 2, IRON[2])
+        for dx in (-5, 4):
+            poles.rect(u+dx, top, 2, 3, IRON[3])
+            poles.dot(u+dx+1, top, IRON[4])
+        poles.ivy(u-1, top+22, 14)
+    (a, b), (c, d) = sockets
+    for dx, sag in [(-5, 4), (5, 8)]:
+        poles.cable(a+dx, b, c+dx, d, sag, IRON[3])
+    for i in range(1, 9):
+        t = i / 9
+        u, v = round(a+5+(c-a)*t), round(b+(d-b)*t+32*t*(1-t))
+        poles.rect(u, v, 1, 2, IRON[2])
+        poles.rect(u, v+2, 2, 2, "#ffc667")
+        poles.dot(u, v+2, "#fffad5")
     # the grass: blades in screen bands so each band can lean from its roots
     bands = {}
     blade_n = 0
@@ -851,14 +847,25 @@ def swayfield():
         if (x - .9) ** 2 + (y - .9) ** 2 < .1:
             continue
         bx, by = S.p(x, y, 0)
-        hgt = rng.uniform(9, 17)
-        lean = rng.uniform(1, 4)
-        wd = rng.uniform(1.6, 2.6)
-        c = rng.choice(["#3f8a5a", "#4fa064", "#2f6e48", "#6abf7a", "#3a7a52"])
-        if (x - 1.3) ** 2 + (y - 1.3) ** 2 < 6 and rng.random() < .75:   # under the lamp
-            c = rng.choice(["#8aa85a", "#a8b866", "#6f9a4e"])
-        key = (int(by // 5), int(bx // 60))
+        patch = math.sin(1.8*x + .8*y) + math.cos(y*2.7 - x)
+        hgt = rng.uniform(10, 23) + 3*patch
+        lean = rng.uniform(.5, 3)
+        wd = rng.uniform(1.8, 3.2)
+        moon = x - .65*y + patch + rng.uniform(-1, 1)
+        if (x - 1.3)**2 + (y - 1.3)**2 < 5:
+            c = rng.choice(("#806932", "#b29b50", "#d0b879", "#797335"))
+        elif moon > 7.75:
+            c = rng.choice(("#427884", "#6594ad", "#578692", "#73adad"))
+        elif moon > 3:
+            c = rng.choice(("#1b3542", "#224859", "#366456", "#20535a"))
+        else:
+            c = rng.choice(("#131c28", "#152333", "#254531", "#1f343b"))
+        by = 4*round(by/4)
+        key = (by, int(bx // 48))
         bands.setdefault(key, []).append((by, f"M{n1(bx - wd / 2)} {n1(by)}L{n1(bx + lean)} {n1(by - hgt)}L{n1(bx + wd / 2)} {n1(by)}Z", c))
+        if rng.random() < .12:
+            tip = f"M{round(bx+lean)} {round(by-hgt)}h2v-4h-2z"
+            bands[key].append((by, tip, "#ccf4fa" if moon > 4 else "#778e83"))
         blade_n += 1
     grass = []
     for (row, colx), blades in sorted(bands.items()):
@@ -867,31 +874,23 @@ def swayfield():
         for _, d, c in blades:
             by_col.setdefault(c, []).append(d)
         paths = "".join(f'<path d="{"".join(v)}" fill="{c}"/>' for c, v in by_col.items())
-        delay = -(colx * 60 * .004 + row * 5 * .002) % T
-        grass.append(f'<g class="bl" style="transform-origin:0 {n1(base)}px;animation-delay:{-delay - colx * .35:.2f}s">{paths}</g>')
+        delay = (T - colx*.47 - row*.006) % T
+        grass.append(f'<g class="bl" style="transform-origin:0 {n1(base)}px;animation-delay:{-delay:.2f}s">{paths}</g>')
     css.append(f".bl {{ animation: sway {T / 2}s {SINE} infinite alternate }}"
                f"@keyframes sway {{ from {{ transform: skewX(-6deg) }} to {{ transform: skewX(-26deg) }} }}")
-    # gusts: a wave of light running over the tips, the way the wind goes
-    gp = [S.p(0, 0, .3), S.p(1.6, 0, .3), S.p(1.6, Dy, .3), S.p(0, Dy, .3)]
-    gust = (f'<path class="gs" d="M{"L".join(f"{n1(x)} {n1(y)}" for x, y in gp)}Z" fill="#d8ffe4" opacity=".1"/>')
-    gdx, gdy = S.vec(Dx - 1.6, 0, 0)
-    css.append(f".gs {{ animation: gs 3s linear infinite }} @keyframes gs {{ from {{ transform: translate(0,0) }} "
-               f"to {{ transform: translate({n1(gdx)}px,{n1(gdy)}px) }} }}")
-    defs.append(f'<clipPath id="fld"><path d="{S.path([(0, 0, .3), (Dx, 0, .3), (Dx, Dy, .3), (0, Dy, .3)])}"/></clipPath>')
-    gusts = [f'<g clip-path="url(#fld)">{gust}</g>']
+    # Fireflies light the air over the grass. The wind itself is visible in
+    # the phase offset between neighbouring bands, with no opaque moving strip.
     flies = "".join(f'<rect class="ff" x="{n1(rng.uniform(170, 470))}" y="{n1(rng.uniform(110, 210))}" width="2.5" height="2.5" fill="#ffe49a" '
                     f'style="animation-delay:{-rng.uniform(0, 4):.1f}s"/>' for _ in range(10))
     css.append(".ff { animation: ff 4s ease-in-out infinite alternate } @keyframes ff { 0% { transform: translate(0,0); opacity: .1 } "
                "50% { opacity: .9 } 100% { transform: translate(8px,-6px); opacity: .2 } }")
     hud = (ptext("CROSSWIND", 18, 18, 1.5, "#ffe49a")
            + ptext(f"{blade_n:,} BLADES", 18, 34, 1.25, "#a8c8b0"))
-    S.puddle(6.5, 6.5, .01, .01, rng)
-    S.puddles.clear()
     return card_doc(W, H, S, defs, css, hud,
                     "Swayfield. One-click animated grass for Blender, in isometric pixel art: a floating meadow at night, a "
                     "fence and a lamp, long grass leaning in a crosswind, gusts racing across it, and the wind direction "
                     "gizmo over it all.",
-                    "Swayfield", "wind you can direct.", "WIND / ROLLING MEADOW", "#9fe8b0", scene_post="".join(grass) + "".join(gusts) + flies)
+                    "Swayfield", "wind-driven grass", "WIND / ROLLING MEADOW", "#9fe8b0", scene_post=poles.svg() + "".join(grass) + flies)
 
 
 # ------------------------------------------------------------------ RealIndex
@@ -904,12 +903,20 @@ def realindex():
     S.line_min = CARD_P
     css, defs = [], []
     Dx, Dy, Hh = 7, 6, 4.0
-    room(S, Dx, Dy, Hh, wall="#252a44", wall2="#2c304e", floor="#20243a", cut="#c8d0ff", planks=.6)
+    room(S, Dx, Dy, Hh, wall="#252a44", wall2="#2c304e", floor="#20243a", cut="#c8d0ff", planks=.6,
+         pools=[(3.3, 3.3, 2.8, "#cef1ea", .4)])
     # open shelves on the left wall, a material ball on each spot
     y0, y1, zs = .4, 5.5, (0, 1.2, 2.4, 3.5)
-    S.add(box(0, y0, 0, .1, y1, 3.6, "#141626"))
+    S.add(box(0, y0, 0, .06, y1, 3.6, "#141626"))
     for z in zs:
-        S.add(box(0, y0, z, .85, y1, z + .1, "#4a4f72", top="#5a608a", edge=.15))
+        shelf = box(.06, y0, z, .85, y1, z + .1, "#4a4f72", top="#5a608a", edge=.15)
+        shelf.line((.86, y0, z+.04), (.86, y1, z+.04), "#89bcda", 1.6, .68)
+        S.add(shelf)
+    for j, color in enumerate(["#83624d", "#426777", "#915d35"]):
+        a = .74 + j*1.52
+        crate = box(.13, a, 2.5, .75, a+1.24, 3.13, color, edge=.17)
+        crate.line((.76, a+.38, 2.87), (.76, a+.82, 2.87), "#e8d5aa", 2.7)
+        S.add(crate)
     S.add(box(0, y0 - .1, 0, .85, y0, 3.6, "#4a4f72", top="#5a608a", edge=.15))
     S.add(box(0, y1, 0, .85, y1 + .1, 3.6, "#4a4f72", top="#5a608a", edge=.15))
     mats = {
@@ -928,9 +935,9 @@ def realindex():
             continue
         base, pick = mats[names[k]]
         k += 1
-        S.add(sphere(.46, y, z + .38, .37, base, rings=5, segs=10, pick=pick, op=.75 if base == "#9ad4ff" else 1))
+        S.add(sphere(.53, y, z + .37, .37, base, rings=5, segs=10, layer=1, pick=pick, op=.75 if base == "#9ad4ff" else 1))
     S.light((2.6, 3.0, 1.6), "#dfe4ff", 1.9, 4.5)
-    nb = sphere(.46, new_slot[1], new_slot[0] + .38, .37, "#6a8a4a", rings=5, segs=10,
+    nb = sphere(.53, new_slot[1], new_slot[0] + .37, .37, "#6a8a4a", layer=1, rings=5, segs=10,
                 pick=lambda i, j: ["#8ab868", "#5a7a3e", "#a0d07a"][(i + 2 * j) % 3])
     nb.wrap = 'class="nb"'
     S.add(nb)
@@ -945,21 +952,52 @@ def realindex():
           + '<rect class="pg" x="3" y="34" width="58" height="3" fill="#7aa05a"/>')
     scr.plane((4.0, .222, 1.95), (1.6 / 64, 0, 0), (0, 0, -.9 / 40), ui, glow=.35)
     S.add(scr)
+    S.add(box(4.05, .64, 1.0, 5.46, 1.02, 1.07, "#283243", edge=.4))
+    S.add(box(5.66, .68, 1.0, 5.9, 1.02, 1.1, "#659996"))
+    css.append(night_window(S, "y", .7, 3.1, 1.35, 3.4, rng, "xw"))
+    S.light((2.9, 1.0, 2.0), "#ffcd83", .98, 3.6)
     S.light((4.8, 1.6, 1.6), "#aab8ff", 1.4, 4.5)
-    dl = Node((3.0, 3.4, 0, 4.0, 4.4, .75))
-    dl.add(box(3.0, 3.4, 0, 4.0, 4.4, .7, "#b08a5a", top="#c8a070", edge=.15))
-    dl.add(box(3.4, 3.4, .7, 3.6, 4.4, .72, "#e8d8b0"))
-    dl.face([(3.75, 4.41, .55), (3.25, 4.41, .55), (3.5, 4.41, .2)], (0, 1, 0), "#000", emit="#7aa05a", flat=True)
-    dl.wrap = 'class="dl"'
+    # The parcel falls through the clear aisle, entirely in front of the
+    # backdrop. Static depth sorting alone only knows its final footprint.
+    x, y = 3.86, 3.78
+    cx, cy = S.p(x, y)
+    shadow = Node((x-.65, y-.65, 0, x+.65, y+.65, .01), layer=1)
+    shadow.raw(f'<ellipse class="contact" cx="{cx}" cy="{cy}" rx="21" ry="10" fill="#040719"/>')
+    S.add(shadow)
+    dl = Node((x-.5, y-.5, 0, x+.5, y+.5, .74), layer=2, wrap='class="dl"')
+    parcel = box(x-.5, y-.5, 0, x+.5, y+.5, .7, "#b57342", top="#eab264", edge=.24)
+    parcel.face([(x+u, y+v, .7) for u,v in [(-.1,-.5),(.1,-.5),(.1,.5),(-.1,.5)]],
+                (0, 0, 1), "#ffdd98", flat=True)
+    parcel.face([(x+u, y+.501, z) for u,z in [(-.1,.7),(.1,.7),(.1,.46),(-.1,.46)]],
+                (0, 1, 0), "#e8bb70", flat=True)
+    parcel.face([(x+.501, y+v, z) for v,z in [(-.3,.48),(.19,.48),(.19,.18),(-.3,.18)]],
+                (1, 0, 0), "#ffefd3", flat=True)
+    dl.add(parcel)
     S.add(dl)
-    S.add(box(5.4, 4.6, 0, 6.2, 5.4, .7, "#3a2a2a", edge=.12))   # a plant
-    for a in range(5):
-        S.add(cone(5.8 + .2 * math.cos(a * 1.3), 5.0 + .2 * math.sin(a * 1.3), .7, 1.5 + .1 * a, .26, 4, "#2a5a46", rot=a))
+    S.add(box(5.84, 3.84, 0, 6.64, 4.64, .7, "#3a2a2a", edge=.12))   # a plant
+    decor = DetailLayer(S, W, H, 152)
+    decor.plant((6.24, 4.24, .7), 10)
+    for j in range(3):
+        decor.ivy(*decor.at(6.35+j*.18, 0, 3.86), 8+3*j)
     S.add(quad([(2.2, 2.4, .005), (5.0, 2.4, .005), (5.0, 5.0, .005), (2.2, 5.0, .005)], (0, 0, 1), "#2a2f52", layer=-1))
     pct = lambda s: f"{100 * s / T:.2f}%"
-    css += [f".dl {{ animation: dl {T}s cubic-bezier(.5,0,.75,0) infinite }} @keyframes dl {{ 0% {{ transform: translateY(-190px); opacity: 1 }} "
-            f"{pct(1.2)} {{ transform: translateY(0) }} {pct(1.35)} {{ transform: translateY(-6px) }} {pct(1.5)} {{ transform: translateY(0) }} "
-            f"{pct(4.2)} {{ transform: translateY(0); opacity: 1 }} {pct(4.4)}, 100% {{ transform: translateY(0); opacity: 0 }} }}",
+    # Quadratic free fall, a small rebound, then a settling tap. Only the
+    # shadow tightens on approach, the carton keeps its size and orientation.
+    css += [f""".dl {{ animation: dl {T}s linear infinite }}
+    @keyframes dl {{
+      0% {{ transform:translateY(-215px); opacity:1; animation-timing-function:cubic-bezier(.333,0,.667,.333) }}
+      {pct(1.19)} {{ transform:translateY(0); animation-timing-function:ease-out }}
+      {pct(1.33)} {{ transform:translateY(-3px); animation-timing-function:ease-in }}
+      {pct(1.47)}, {pct(4.2)} {{ transform:translateY(0); opacity:1 }}
+      {pct(4.4)}, 100% {{ transform:translateY(0); opacity:0 }}
+    }}
+    .contact {{ transform-origin:{n1(cx)}px {n1(cy)}px; animation:contact {T}s ease-in infinite }}
+    @keyframes contact {{
+      0% {{ transform:scale(1.75); opacity:0 }}
+      {pct(1.19)}, {pct(1.47)}, {pct(4.2)} {{ transform:scale(1); opacity:.8 }}
+      {pct(1.33)} {{ transform:scale(1.1); opacity:.55 }}
+      {pct(4.4)},100% {{ opacity:0 }}
+    }}""",
             f".nb {{ transform-box: fill-box; transform-origin: center; animation: nb {T}s steps(4, end) infinite }} "
             f"@keyframes nb {{ 0%, {pct(4.3)} {{ transform: scale(0) }} {pct(4.8)}, 100% {{ transform: scale(1) }} }}",
             f".pg {{ transform-origin: 3px 0; animation: pg {T}s linear infinite }} @keyframes pg {{ 0%, {pct(1.5)} {{ transform: scaleX(0) }} "
@@ -967,10 +1005,10 @@ def realindex():
             f".h1 {{ animation: h1 {T}s steps(1, end) infinite }} @keyframes h1 {{ {pct(4.4)} {{ opacity: 0 }} }}",
             f".h2 {{ animation: h2 {T}s steps(1, end) infinite; opacity: 0 }} @keyframes h2 {{ {pct(4.4)} {{ opacity: 1 }} 100% {{ opacity: 1 }} }}"]
     hud = (ptext("REALINDEX", 18, 16, 1.25, "#8a90b8")
-           + ptext("1 NEW, CONVERTING 1 OF 1", 18, 30, 1.25, "#c8d0ff", cls="h1")
+           + ptext("CONVERTING 1 OF 1", 18, 30, 1.25, "#c8d0ff", cls="h1")
            + ptext("UP TO DATE", 18, 30, 1.25, "#9fe8b0", cls="h2"))
     return card_doc(W, H, S, defs, css, hud,
                     "RealIndex. Drop a download in a folder and it shows up in Blender, in isometric pixel art: a download box "
                     "drops into a room, the screen converts it, and a new material ball appears in the one empty cubby among "
                     "bricks, chrome, checker, glass and slate.",
-                    "RealIndex", "drop it. it's there.", "ASSETS / 6", "#c8d0ff")
+                    "RealIndex", "asset importer", "ASSETS / 6", "#c8d0ff", scene_post=decor.svg())

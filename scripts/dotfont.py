@@ -3,11 +3,11 @@ A 5x7 dot-matrix font, drawn as one SVG path of square dots.
 
 Standard library only, so the scheduled stats workflow can use it without
 installing anything. Each lit pixel becomes a square `dot` wide inside a
-`cell` grid, so with dot < cell the letters read as printed dots, the same
-grain as the dithered project cards.
+`cell` grid. Adjacent squares are joined into runs for solid lettering.
 """
 
 _GLYPHS = """
+& 01100 10010 10100 01000 10101 10010 01101
 A 01110 10001 10001 11111 10001 10001 10001
 B 11110 10001 10001 11110 10001 10001 11110
 C 01110 10001 10000 10000 10000 10001 01110
@@ -81,9 +81,18 @@ def dots(text, x, y, cell=3, dot=None):
     for i, ch in enumerate(text.upper()):
         rows = FONT.get(ch, FONT[" "])
         for r, bits in enumerate(rows):
-            for c, b in enumerate(bits):
-                if b == "1":
-                    out.append(f"M{_n(x + (i * 6 + c) * cell)} {_n(y + r * cell)}h{_n(dot)}v{_n(dot)}h-{_n(dot)}z")
+            c = 0
+            while c < len(bits):
+                if bits[c] == "0":
+                    c += 1
+                    continue
+                end = c + 1
+                if dot == cell:
+                    while end < len(bits) and bits[end] == "1":
+                        end += 1
+                w = _n((end - c) * dot)
+                out.append(f"M{_n(x + (i * 6 + c) * cell)} {_n(y + r * cell)}h{w}v{_n(dot)}h-{w}z")
+                c = end
     return "".join(out)
 
 
